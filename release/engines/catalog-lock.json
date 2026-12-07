@@ -48,6 +48,30 @@
         "version": "0.1.0-brktrk2"
       },
       "sourceCommit": "dfd53b08d4508e0d7b5f6fe2bc7abe7278b6250e"
+    },
+    {
+      "entry": {
+        "abiVersion": 65536,
+        "channel": "stable",
+        "engineId": "brk-bogie",
+        "hostCompatibility": {
+          "profile": "brksynth-integration-ready-v1",
+          "source": "package-manifest"
+        },
+        "hostContract": {
+          "id": "brk-synth-host-v1",
+          "maxVersion": 1,
+          "minVersion": 1
+        },
+        "moduleId": "design.myldy.brk-bogie",
+        "packageSha256": "3592670ba29171f15267155973ae2c5b2e2af73713fcf0707e0666d598ad3ddd",
+        "packageUrl": "./packages/design.myldy.brk-bogie/brk-bogie/0.1.0-brktrk3.tar.gz",
+        "parameterSchemaVersion": 1,
+        "stateSchemaVersion": 65536,
+        "status": "active",
+        "version": "0.1.0-brktrk3"
+      },
+      "sourceCommit": "1d6a2a2f483e5cfa7cc9fe2566936c93c68f3404"
     }
   ]
 }

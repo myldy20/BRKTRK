@@ -51,6 +51,12 @@ for (const release of lock.releases) {
     if (loaded.manifest.parameters.length !== 8
         || loaded.manifest.parameters.find(p => p.key === 'model')?.values?.length !== 12
         || !parsed.files['provenance/UPSTREAM-MIT.txt']?.length) throw Error('Bogie release is incomplete');
+    if (entry.version === '0.1.0-brktrk3') {
+      const library = globalThis.BRKTRKEnginePresetDomain.createLibrary(loaded);
+      if (library?.presetCount !== 24 || library.presets.some(p => !p.applicable)) {
+        throw Error('Bogie factory bank is incomplete');
+      }
+    }
   }
   const destination = join('web/engines', path);
   mkdirSync(dirname(destination), { recursive: true });
