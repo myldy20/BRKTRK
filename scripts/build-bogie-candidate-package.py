@@ -10,8 +10,8 @@ from pathlib import Path
 
 MODULE = 'design.myldy.brk-bogie'
 ENGINE = 'brk-bogie'
-CANDIDATE_VERSION = '0.1.0-brktrk1'
-RELEASE_VERSION = '0.1.0-brktrk2'
+CANDIDATE_VERSION = '0.1.0-brktrk3-preview'
+RELEASE_VERSION = '0.1.0-brktrk3'
 
 
 def sha(data):
@@ -64,7 +64,21 @@ def main():
             'Package with scripts/build-bogie-candidate-package.py.\n'
         ).encode(),
     }
+    preset_dir = Path('build/brk-bogie-factory/presets')
+    preset_index = json.loads((preset_dir / 'index.json').read_text())
+    if preset_index.get('presetCount') != 24 or len(preset_index.get('presets', [])) != 24:
+        raise ValueError('expected 24 Bogie factory presets')
+    preset_artifacts = {'presets/index.json': encode(preset_index)}
+    for row in preset_index['presets']:
+        filename = row['stateFile']
+        if Path(filename).name != filename or not filename.endswith('.brkstate'):
+            raise ValueError('unsafe preset state path')
+        data = (preset_dir / filename).read_bytes()
+        if len(data) != 120:
+            raise ValueError('invalid Bogie preset state size')
+        preset_artifacts['presets/' + filename] = data
     artifacts = {
+        **preset_artifacts,
         **notices,
         'descriptors/engine.json': encode(engine),
         'descriptors/ui.json': encode(ui),
@@ -87,7 +101,7 @@ def main():
             'audio': {'inputBusCount': 0, 'outputBusCount': 1, 'inputChannelCount': 0, 'outputChannelCount': 2},
             'presentation': {'mode': 'generic-descriptor-ui'}},
         'descriptors': {'engine': 'descriptors/engine.json', 'ui': 'descriptors/ui.json',
-            'parameters': 'descriptors/parameters.json'},
+            'parameters': 'descriptors/parameters.json', 'presets': 'presets/index.json'},
         'artifacts': [{'path': p, 'bytes': len(b), 'sha256': sha(b)} for p, b in ordered],
         'contentSha256': content_hash, 'candidateOnly': not args.release,
         'source': {'repository': 'myldy20/BRKTRK', 'commit': args.head_sha, 'license': 'GPL-3.0-only'},

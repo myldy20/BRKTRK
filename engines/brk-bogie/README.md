@@ -15,6 +15,7 @@ Automation semantics: continuous parameter edits update active one-shot voices a
 Current P1 surface: canonical 120-byte state v1, BRK Synth ABI v1, fixed eight-instance module runtime, native ABI tests, fixed-memory 4 MiB Emscripten targets, descriptor-driven UI metadata and deterministic `brk-engine-package-v1` preview tooling.
 
 The public BRKTRK catalog includes the independently built and verified
-`0.1.0-brktrk2` package with 12 selectable models. This release has no factory
-preset bank: choose a model and adjust the eight controls in Sound. The
-original private preview binary is not republished. See LICENSE_INVENTORY.md.
+`0.1.0-brktrk3` package with 12 selectable models and 24 original factory
+presets (two per model). The previous `0.1.0-brktrk2` package remains available
+for existing projects; it has no factory bank. The original private preview
+binary is not republished. See LICENSE_INVENTORY.md.
