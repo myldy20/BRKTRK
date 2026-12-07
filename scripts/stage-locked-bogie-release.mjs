@@ -6,7 +6,7 @@ import { basename, join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 
 const lock = JSON.parse(readFileSync('release/engines/catalog-lock.json', 'utf8'));
-const record = lock.releases.find(r => r.entry?.engineId === 'brk-bogie');
+const record = lock.releases.find(r => r.entry?.engineId === 'brk-bogie' && r.entry?.version === '0.1.0-brktrk3');
 if (!record || !/^[0-9a-f]{40}$/.test(record.sourceCommit)) throw Error('missing Bogie source commit');
 execFileSync('git', ['merge-base', '--is-ancestor', record.sourceCommit, 'HEAD']);
 const entry = { ...record.entry };

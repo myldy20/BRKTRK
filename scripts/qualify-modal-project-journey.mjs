@@ -27,7 +27,7 @@ try {
   cpSync('scripts/fixtures/' + fixture, join(root, 'web', fixture));
   const candidateDir = locked ? null : resolve(bogie ? (process.argv[3] || 'build/brk-bogie-candidate/output') : (process.argv[2] || 'build/brk-modal-candidate/output'));
   const row = locked
-    ? JSON.parse(readFileSync('release/engines/catalog-lock.json', 'utf8')).releases.find(r => r.entry.engineId === engineId)?.entry
+    ? JSON.parse(readFileSync('release/engines/catalog-lock.json', 'utf8')).releases.filter(r => r.entry.engineId === engineId).at(-1)?.entry
     : JSON.parse(readFileSync(join(candidateDir, 'candidate-entry.json'), 'utf8'));
   if (!row) throw Error('Modal lock entry missing');
   const bytes = readFileSync(locked

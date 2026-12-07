@@ -70,7 +70,7 @@
       stage('BOOT_' + width);
       let { app, doc, project, session } = await ready();
       const entries = await app.BRKTRKProductionEngineHost.refreshCatalog();
-      const bogie = entries.find(e => e.engineId === 'brk-bogie' && e.channel === channel);
+      const bogie = entries.filter(e => e.engineId === 'brk-bogie' && e.channel === channel).at(-1);
       assert(bogie, 'test-only Bogie candidate missing');
       const view = await app.BRKTRKProductionEngineHost.ensurePackageView({
         moduleId: bogie.moduleId, engineId: bogie.engineId,
@@ -83,7 +83,7 @@
       app.BRKTRKSoundEditRenderer.renderProductionSurface();
       stage('CREATE_' + width);
       const selector = await until(() => doc.querySelector('#instrumentInspector select[aria-label="Production synth engine"]'), 'engine selector missing');
-      const bogieIndex = app.BRKTRKProductionEngineHost.catalogCandidates().findIndex(c => c.entry.engineId === 'brk-bogie');
+      const bogieIndex = app.BRKTRKProductionEngineHost.catalogCandidates().findIndex(c => c.entry.packageSha256 === bogie.packageSha256);
       assert(bogieIndex >= 0 && [...selector.options].some(o => o.value === String(bogieIndex) && !o.disabled), 'Bogie not selectable');
       selector.value = String(bogieIndex);
       selector.dispatchEvent(new app.Event('change', { bubbles: true }));
@@ -93,6 +93,21 @@
         () => 'Bogie creation failed: ' + JSON.stringify({ status: doc.querySelector('#instrumentInspector .a4a-sound-state')?.textContent,
           selected: doc.querySelector('#instrumentInspector select[aria-label="Production synth engine"]')?.value,
           pool: project.getState().instrumentPool, engine: bogie.engineId, sha: bogie.packageSha256 }));
+      let presetId = null;
+      if (bogie.version !== '0.1.0-brktrk2') {
+        stage('PRESET_' + width);
+        const preset = await until(() => {
+          const el = doc.querySelector('#instrumentInspector select[aria-label="Production Instrument preset"]');
+          return el && el.options.length === 25 && !el.disabled ? el : null;
+        }, '24 Bogie presets not rendered');
+        const option = [...preset.options].find(o => o.textContent.includes('Tight Snare'));
+        assert(option && !option.disabled, 'Tight Snare preset unavailable');
+        presetId = option.value;
+        preset.value = presetId;
+        preset.dispatchEvent(new app.Event('change', { bubbles: true }));
+        await until(() => project.getState().instrumentPool[0]?.presetRef?.id === presetId, 'Bogie preset failed to apply');
+        assert(Math.abs(project.getState().instrumentPool[0].parameterSnapshot.model - 1/11) < 0.00001, 'preset model not applied');
+      }
       stage('MODEL_' + width);
       const model = await until(() => doc.querySelector('#instrumentInspector .a4a-param[data-production-param="model"] select'),
         'Bogie model selector missing');
@@ -134,7 +149,8 @@
       assert(JSON.stringify(app.BRKTRKProjectFileSessionDomain.canonicalProject(restored)) === expected,
         'project changed during save/reopen');
       assert(restored.instrumentPool[0]?.engineRef?.resolvedPackageSha256 === bogie.packageSha256
-        && Math.abs(restored.instrumentPool[0]?.parameterSnapshot?.model - 1/11) < 0.00001, 'engine pin or model lost');
+        && Math.abs(restored.instrumentPool[0]?.parameterSnapshot?.model - 1/11) < 0.00001
+        && (!presetId || restored.instrumentPool[0]?.presetRef?.id === presetId), 'engine pin, model or preset lost');
       stage('REPLAY_' + width);
       const peakAfter = await audioEvidence(app, doc);
       stage('REPLACE_' + width);
@@ -148,7 +164,7 @@
         change.click();
         const select = await until(() => doc.querySelector('#instrumentInspector select[aria-label="New engine for existing Instrument"]'),
           'replacement selector unavailable');
-        const index = app.BRKTRKProductionEngineHost.catalogCandidates().findIndex(c => c.entry.engineId === engineId);
+        const index = app.BRKTRKProductionEngineHost.catalogCandidates().findIndex(c => c.entry.engineId === engineId && (engineId !== 'brk-bogie' || c.entry.packageSha256 === bogie.packageSha256));
         assert(index >= 0 && [...select.options].some(o => o.value === String(index) && !o.disabled), 'replacement engine unavailable: ' + engineId);
         select.value = String(index);
         select.dispatchEvent(new app.Event('change', { bubbles: true }));
