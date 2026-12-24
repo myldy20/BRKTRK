@@ -369,6 +369,7 @@ function renderMobileView() {
 }
 
 function renderPlayheads() {
+  globalThis.BRKTRKPhraseTools?.paintHead(state.playhead);
   $$(".grid-cell.playing").forEach((cell) => cell.classList.remove("playing"));
   $$(".grid-row.playing-row").forEach((row) => row.classList.remove("playing-row"));
   const playhead = state.playhead;

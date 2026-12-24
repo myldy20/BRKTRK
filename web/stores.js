@@ -293,7 +293,11 @@
       const id = productionInstrumentDomain().instrumentId(instrumentId);
       const project = this.state;
       const phrase = project.phrases?.[0];
-      if (!project.instrumentPool?.[id] || project.projectName !== "UNTITLED 01"
+      if (!project.instrumentPool?.[id] || Object.keys(project.instrumentPool).length !== 1
+          || project.projectName !== "UNTITLED 01" || project.tempo !== 120
+          || Object.keys(project.chains ?? {}).length !== 1
+          || project.song?.some((row, r) => row.some((cell, c) => cell !== (r === 0 && c === 0 ? 0 : -1)))
+          || project.chains?.[0]?.some((step, i) => step.transpose !== 0 || step.phrase !== (i === 0 ? 0 : -1))
           || !Array.isArray(phrase) || phrase.length !== 16
           || Object.keys(project.phrases ?? {}).length !== 1
           || project.song?.[0]?.[0] !== 0 || project.chains?.[0]?.[0]?.phrase !== 0) {
@@ -302,7 +306,10 @@
       const expectedNotes = new Map([[0, 48], [4, -2], [8, 55], [12, -2]]);
       const untouched = phrase.every((step, row) =>
         step?.note === (expectedNotes.get(row) ?? -1)
+        && step?.velocity === (row === 0 || row === 4 ? 58 : row === 8 || row === 12 ? 52 : 100)
         && step?.instrument === -1
+        && (step.condition?.probability ?? 100) === 100
+        && (step.condition?.every ?? 1) === 1 && (step.condition?.offset ?? 0) === 0
         && (!Array.isArray(step?.parameterEvents) || step.parameterEvents.length === 0)
         && (step?.fx ?? []).every((fx) => Number(fx?.command ?? fx ?? 0) === 0));
       if (!untouched) return { mutated: false, reason: "edited-preview" };

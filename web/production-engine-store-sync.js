@@ -390,6 +390,7 @@
   globalThis.BRKTRKProductionEngineStoreSync = Object.freeze({
     disconnect,
     synchronize,
+    whenSynchronized: () => inFlight,
     parameterMutation,
     historyParameterMutation,
     preparedMutation,

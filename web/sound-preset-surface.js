@@ -420,6 +420,9 @@
       overwriteButton.disabled = applying || pendingPreset !== null || !managed || !managedLoaded;
       overwriteButton.title = managed && !managedLoaded ? "Load this User preset before updating its sound" : "";
 
+      for (const button of row.querySelectorAll?.(".preset-skip") ?? []) {
+        button.disabled = playing || applying || pendingPreset !== null || select.disabled;
+      }
       state.textContent = presentation.text;
       state.classList.toggle("a4a-error", presentation.error === true);
       const blockedCode = presentation.blockedCode ?? null;
@@ -791,6 +794,31 @@
     }
 
     row.append(select, save, reset, blocked);
+    // Keep the precise selector and the live preset policy as the single
+    // load path. Audition arrows are for stopped browsing only.
+    const browsable = selectorRows.filter(item => item.preset.applicable);
+    if (browsable.length > 1) {
+      for (const delta of [-1, 1]) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "preset-skip";
+        button.dataset.presetLoadAction = "true";
+        button.textContent = delta < 0 ? "‹" : "›";
+        button.title = delta < 0 ? "Previous preset and preview" : "Next preset and preview";
+        button.setAttribute("aria-label", button.title);
+        button.addEventListener("click", async () => {
+          if (transportPlaying() || applying || pendingPreset || select.disabled) return;
+          const index = browsable.findIndex(item => item.value === select.value);
+          const start = index < 0 && delta === -1 ? 0 : index;
+          const next = browsable[(start + delta + browsable.length) % browsable.length];
+          select.value = next.value;
+          if (await applyPreset(next.preset, "sound-preset-browse")) {
+            void globalThis.BRKTRKNotePreview?.previewSlot(slot);
+          }
+        });
+        row.append(button);
+      }
+    }
     panel.append(heading, row, saveRow, manageRow);
     // Every mount is also the moment a previous panel was replaced, so this is
     // where a detached one is released - immediately, rather than whenever the

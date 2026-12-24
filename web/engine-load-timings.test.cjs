@@ -10,7 +10,6 @@
 // development package and asserts every stage actually reports.
 
 const assert = require("node:assert/strict");
-const { execFileSync } = require("node:child_process");
 const { readFileSync } = require("node:fs");
 const { join } = require("node:path");
 
@@ -20,14 +19,13 @@ require("./engine-package-tar-domain.js");
 const browser = require("./engine-package-browser.js");
 const packageDomain = globalThis.BRKTRKEnginePackageDomain;
 
-const repoRoot = join(__dirname, "..");
-execFileSync(process.execPath, ["scripts/build-dev-engine-store.mjs"], { cwd: repoRoot, stdio: "pipe" });
+const fixtureStore = require("../scripts/fixture-engine-store.cjs")();
 
 const catalog = packageDomain.normalizeCatalog(
-  JSON.parse(readFileSync(join(repoRoot, "web/engines/catalog-v1.json"), "utf8")),
+  JSON.parse(readFileSync(join(fixtureStore, "catalog-v1.json"), "utf8")),
 );
 const entry = catalog.entries[0];
-const archive = new Uint8Array(readFileSync(join(repoRoot, "web/engines", entry.packageUrl.replace(/^\.\//, ""))));
+const archive = new Uint8Array(readFileSync(join(fixtureStore, entry.packageUrl.replace(/^\.\//, ""))));
 
 // The transport pins its trust root to the page's origin, so the fixture has to
 // present the package under one.

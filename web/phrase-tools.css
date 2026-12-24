@@ -1,0 +1,186 @@
+/* The phrase grid remains the scrolling region. The instrument and edits
+   stay reachable even when the cursor is near the bottom of a short screen. */
+#patternPane .phrase-subpane {
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  container: phrase / inline-size;
+}
+#patternPane .phrase-subpane > .subpane-header { min-height: 34px; }
+#phraseTools {
+  min-width: 0;
+  max-height: min(260px, 42dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 9px;
+  background: linear-gradient(#0b1620, #080e15);
+  border-top: 1px solid #2c4255;
+  color: var(--ink);
+  font: 700 11px/1.25 ui-monospace, "SFMono-Regular", Consolas, monospace;
+}
+#phraseTools [hidden], body:is(.p3-note-open, .p32-value-open, .p3-context-picker-open) #phraseTools {
+  display: none !important;
+}
+#phraseTools :is(select, button), #instrumentInspector .preset-skip {
+  border: 1px solid var(--line);
+  min-width: 0;
+  min-height: 32px;
+  padding: 3px 6px;
+  border-radius: 4px;
+  font: inherit;
+  background: #101e2b;
+  color: #bbd1df;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+#phraseTools :is(select, button):focus-visible, #instrumentInspector .preset-skip:focus-visible {
+  outline: 2px solid var(--cyan);
+  outline-offset: -2px;
+}
+#phraseTools button[aria-pressed=true] {
+  color: var(--cyan);
+  background: #0a303a;
+  border-color: #257688;
+}
+#phraseTools button:disabled, #instrumentInspector .preset-skip:disabled { opacity: .4; cursor: default; }
+#phraseTools select { width: 100%; text-overflow: ellipsis; color: var(--cyan); }
+.pt-caption, .pt-unassigned { display: flex; align-items: center; gap: 10px; min-height: 25px; }
+.pt-caption strong { color: var(--ink); letter-spacing: .07em; }
+.pt-message { font-weight: 500; color: var(--muted); }
+.pt-message.a4a-error, .pt-unassigned { color: var(--amber); }
+.pt-caption button, .pt-unassigned button { margin-left: auto; }
+.pt-engines, .pt-bar, .pt-input, .pt-steps, .pt-actions, .pt-params {
+  display: grid;
+  gap: 5px;
+}
+.pt-engines { grid-template-columns: repeat(auto-fit, minmax(20%, 1fr)); margin-top: 6px; }
+#phraseTools .pt-engines button {
+  --engine-accent: var(--cyan);
+  display: grid;
+  align-content: center;
+  min-height: 64px;
+  gap: 4px;
+  border-top: 2px solid var(--engine-accent);
+  color: var(--engine-accent);
+  background: linear-gradient(#142332, #0e1923);
+  font-size: 14px;
+  letter-spacing: .06em;
+}
+.pt-engines small { font-size: 10px; letter-spacing: 0; color: #b1c6d6; font-weight: 500; }
+#phraseTools .pt-engines button[data-engine="brk-dev-fm"] { --engine-accent: #bc9dff; }
+#phraseTools .pt-engines button[data-engine="brk-modal"] { --engine-accent: var(--green); }
+#phraseTools .pt-engines button[data-engine="brk-bogie"] { --engine-accent: var(--amber); }
+.pt-bar { grid-template-columns: 48px minmax(0, 1fr) 36px repeat(4, minmax(44px, 11%)); }
+#phraseTools .pt-track { color: var(--pink); text-overflow: clip; padding-inline: 4px; }
+#phraseTools [data-do="add"] { font-size: 18px; line-height: 1; }
+#phraseTools [data-do="assign"], #phraseTools [data-do="off"] { color: var(--amber); }
+.pt-input { grid-template-columns: 36px minmax(50px, 1fr) 36px repeat(4, minmax(0,1fr)); }
+#phraseTools [data-do="all"][aria-pressed=true] { color: var(--green); border-color: var(--green); }
+.pt-body, .pt-steps, .pt-keys, .pt-actions, .pt-unassigned { margin-top: 7px; }
+.pt-keys { display: grid; grid-template-columns: repeat(16, minmax(0, 1fr)); height: 69px; gap: 2px; }
+#phraseTools .pt-keys button {
+  grid-row: 1;
+  min-height: 0;
+  display: flex;
+  align-items: end;
+  justify-content: center;
+  padding: 0 0 6px;
+  color: #3b5267;
+  border: 0;
+  background: linear-gradient(#a7bccc, #e8f0f6);
+  box-shadow: inset 0 -3px #7891a6;
+}
+#phraseTools .pt-keys kbd { margin-left: 6px; opacity: .65; font-size: 9px; }
+@container phrase (max-width: 535px) { #phraseTools .pt-keys kbd { display: none; } }
+#phraseTools .pt-keys .pt-black {
+  z-index: 1;
+  color: #ccdfec;
+  width: 70%;
+  justify-self: center;
+  height: 59%;
+  background: #0b1520;
+  box-shadow: inset 0 -3px #26394c;
+}
+#phraseTools .pt-keys .pt-lit { background: var(--pink); color: #19040c; }
+.pt-steps { grid-template-columns: repeat(16, minmax(0, 1fr)); gap: 3px; }
+#phraseTools .pt-steps button {
+  position: relative;
+  padding: 5px 0;
+  min-height: 51px;
+  font-size: 10px;
+  overflow: hidden;
+}
+.pt-steps span { display: block; margin-bottom: 4px; font-size: 9px; color: var(--muted); }
+#phraseTools .pt-steps button:nth-child(4n+1) { border-left: 2px solid #9ab3c7; }
+#phraseTools .pt-steps .pt-off { color: var(--amber); background: #302718; border-color: #675530; }
+.pt-steps button[aria-pressed=true]:not(.pt-off)::after {
+  content: ""; position: absolute; inset: auto auto 0 0; height: 3px; width: var(--pt-vel); background: var(--cyan);
+}
+.pt-steps .pt-current { box-shadow: inset 0 0 0 1px var(--pink); }
+#phraseTools .pt-steps .running { background: #114734; border-color: var(--green); }
+.pt-params { grid-template-columns: auto 1fr 1fr; align-items: center; column-gap: 12px; }
+.pt-params label { min-width: 0; display: flex; align-items: center; gap: 4px; color: var(--muted); }
+.pt-params strong { color: var(--pink); }
+.pt-params input { min-width: 0; flex: 1; margin: 0; accent-color: var(--cyan); height: 32px; }
+.pt-params output { color: var(--ink); min-width: 3.6ch; }
+.pt-actions { grid-template-columns: repeat(6, minmax(0, 1fr)) 1.65fr; }
+#phraseTools .pt-actions button { padding-inline: 2px; }
+#phraseTools [data-do="clear"] { color: var(--danger); }
+#instrumentInspector .preset-skip { color: var(--cyan); font-size: 20px; min-width: 32px; padding: 1px; }
+#instrumentInspector .a4b-preset-row { gap: 4px; flex-wrap: wrap; }
+#instrumentInspector .a4b-preset-row select { min-width: 95px; flex: 1 1 110px; }
+#instrumentInspector .a4a-create-row select { min-width: 100px; }
+#instrumentInspector .a4a-create-row select, #instrumentInspector .a4a-create-row button { min-height: 40px; }
+@media (hover:hover) {
+  #phraseTools button:not(:disabled):hover, #instrumentInspector .preset-skip:hover { border-color: var(--cyan); color: var(--cyan); }
+}
+#phraseTools button:not(:disabled):active { color: #03111c; background: var(--cyan); }
+@container phrase (max-width: 535px) {
+  #phraseTools { font-size: 10px; padding: 6px; }
+  #phraseTools :is(button,select) { padding-inline: 3px; }
+  .pt-steps { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  #phraseTools .pt-steps button { min-height: 42px; }
+  .pt-actions { grid-template-columns: repeat(4, 1fr); }
+  .pt-actions button:last-child { grid-column: span 2; }
+  .pt-params { grid-template-columns: auto 1fr; gap: 0 8px; }
+  .pt-params strong { grid-row: span 2; }
+  .pt-params label { grid-column: 2; }
+  .pt-params input { height: 26px; }
+  .pt-input { grid-template-columns: 9% 18% 9% 1fr 12% 1fr 12%; gap: 3px; }
+  .pt-bar { grid-template-columns: 48px minmax(0, 1fr) 34px 40px repeat(3, 45px); gap: 3px; }
+}
+@container phrase (max-width: 345px) {
+  #phraseTools { font-size: 9px; padding: 4px; }
+  .pt-bar { grid-template-columns: 48px minmax(0, 1fr) 30px 34px repeat(3, 39px); }
+  .pt-engines small { font-size: 9px; }
+}
+@media (max-width:760px) {
+  #phraseTools :is(button,select), #instrumentInspector .preset-skip { min-height: 40px; }
+  .pt-keys { height: 80px; }
+  #phraseTools .pt-actions button { min-height: 33px; }
+}
+@media (min-width:761px) {
+  #appShell > .command-bar { grid-template-columns: minmax(72px,auto) auto minmax(0,1fr) auto auto auto; gap: 8px; }
+  #appShell > .command-bar .status-line { overflow: hidden; text-overflow: ellipsis; max-width: 28vw; }
+  #appShell .history-button { min-width: 42px; min-height: 25px; font-size: 9px; padding: 0 5px; }
+}
+@media (min-width:761px) and (max-width:1100px) { #appShell .key-legend { display:none; } }
+
+@media (max-width: 760px) {
+  #inspectorPane[data-dock="sound"] .dock-tabs-row { grid-template-columns: minmax(0,1fr) auto; }
+  #inspectorPane[data-dock="sound"] .utility-panel-title,
+  #inspectorPane[data-dock="sound"] .mobile-sound-tabs,
+  #inspectorPane[data-dock="sound"] .mobile-dock-title { display: none; }
+  #inspectorPane[data-dock="sound"] .selection-breadcrumb { display: block; text-align: left; font-size: 10px; }
+  #inspectorPane[data-dock="sound"] #previewButton { display: block; height: 36px; font-size: 10px; }
+  #inspectorPane[data-dock="sound"] .sound-heading { display: none; }
+  #inspectorPane[data-dock="sound"] #instrumentInspector { margin-top: 0; }
+}
+@media (max-width: 359px) {
+  #appShell .topbar { grid-template-columns: minmax(0, 1fr) auto auto 36px; padding-inline: 4px; }
+  #appShell .brand-block { min-width: 0; padding-inline: 2px; overflow: hidden; }
+  #appShell .brand { font-size: 14px; letter-spacing: .13em; }
+  #appShell .tempo-button { width: 42px; min-width: 42px; }
+  #appShell .tempo-button strong { font-size: 15px; }
+  #appShell .transport-button { width: 38px; min-width: 38px; }
+  #phraseTools .pt-bar { grid-template-columns: 38px minmax(0, 1fr) 28px 33px repeat(3, 36px); }
+  #phraseTools .pt-track { padding-inline: 1px; }
+}

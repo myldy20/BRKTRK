@@ -94,6 +94,11 @@
       assert(session?.installed && typeof session.dispatch === "function", "portable project file session missing");
       assert(Object.keys(project.getState().instrumentPool ?? {}).length === 0,
         "clean first-run profile must start with no fake Instruments");
+      const quickSound = doc.querySelector('#phraseTools [data-engine="brk-dev-poly"]');
+      assert(quickSound && quickSound.getClientRects().length, "first-run sound choices are missing");
+      doc.querySelector("#playButton").click();
+      await wait(60);
+      assert(!app.BRKTRKStores.transport.runtime.isPlaying(), "empty bank started silent playback");
       const instToggle = doc.querySelector('[data-panel="sound"]');
       assert(instToggle, "Instrument panel shortcut missing");
       instToggle.click();
@@ -131,6 +136,7 @@
       assert(slotPicker, "Instrument slot selector missing");
       slotPicker.value = "1";
       slotPicker.dispatchEvent(new app.Event("change", { bubbles: true }));
+      assert(!doc.querySelector("#instrumentInspector .a4a-param"), "empty slot retained previous controls");
       const enginePicker = doc.querySelector('#instrumentInspector select[aria-label="Production synth engine"]');
       const fmIndex = host.catalogCandidates().findIndex(candidate =>
         candidate.entry.engineId === "brk-dev-fm" && candidate.entry.packageSha256 === fmEntry.packageSha256);
@@ -142,11 +148,17 @@
       assert(fmCreate && !fmCreate.disabled && fmCreate.textContent === "CREATE",
         "choosing FM engine must make CREATE actionable");
       fmCreate.click();
+      // The prior instrument can publish its Worklet descriptors between
+      // CREATE and package verification. A redraw must not cancel this slot.
+      app.BRKTRKSoundEditRenderer.renderProductionSurface();
+      assert(fmCreate.isConnected && fmCreate.disabled && enginePicker.value === String(fmIndex),
+        "same-slot refresh discarded the pending FM creation or reset its picker");
       for (let attempt = 0; attempt < 160 && !project.getState().instrumentPool?.[1]; attempt += 1) {
         await wait(50);
       }
       assert(project.getState().instrumentPool?.[1]?.engineRef?.resolvedPackageSha256 === fmEntry.packageSha256,
-        "creating FM through Sound must use the exact independently verified package");
+        "creating FM through Sound must use the exact independently verified package · "
+        + (doc.querySelector("#instrumentInspector .a4a-sound-state")?.textContent ?? "panel replaced"));
       assert(project.getState().instrumentPool[0].engineRef.resolvedPackageSha256 === entry.packageSha256,
         "creating a second engine must not replace or re-pin the original");
       const backToPoly = doc.querySelector('#instrumentInspector select[aria-label="Production Instrument slot"]');
@@ -158,10 +170,52 @@
       stage("ALPHA_EDIT_PLAY_STOP_" + width);
       assert(project.phraseSteps?.replaceStep && project.setTempo,
         "canonical Phrase/Tempo edit commands missing");
-      const editedStep = { ...project.phraseSteps.read(0, 2), note: 60, velocity: 94, instrument: 0 };
-      const edit = project.phraseSteps.replaceStep(0, 2, editedStep, { source: "alpha-browser-user-journey" });
-      assert(edit.mutated && project.getState().phrases[0][2].note === 60,
-        "new Phrase step was not committed");
+      doc.querySelector('button[data-view="phrase"]').click();
+      await wait(80);
+      const track = doc.querySelector("#phraseTools .pt-track");
+      for (let i = 0; i < 60 && !track.options.length; i += 1) await wait(50);
+      assert(track.options.length === 8, "track list not ready");
+      track.value = "1";
+      track.dispatchEvent(new app.Event("change", { bubbles: true }));
+      await wait(90);
+      const linked = project.getState().song[0][1];
+      assert(linked > 0 && project.getState().chains[linked][0].phrase > 0, "track creation did not link both IDs");
+      const soundSlot = doc.querySelector("#phraseTools .pt-slot");
+      soundSlot.value = "1";
+      soundSlot.dispatchEvent(new app.Event("change", { bubbles: true }));
+      await wait(90);
+      track.value = "0";
+      track.dispatchEvent(new app.Event("change", { bubbles: true }));
+      await wait(90);
+      assert(soundSlot.value === "0", "returning to T1 kept T2's write instrument");
+      track.value = "1";
+      track.dispatchEvent(new app.Event("change", { bubbles: true }));
+      await wait(90);
+      doc.querySelector("#undoButton").click();
+      await wait(90);
+      assert(project.getState().song[0][1] === -1 && !project.getState().chains[linked]
+        && Object.keys(project.getState().phrases).length === 1 && track.value === "0", "Undo left a dangling track");
+      const cell = doc.querySelector('[data-pane="phrase"][data-row="2"][data-col="0"]');
+      cell.click();
+      await wait(70);
+      const keys = doc.querySelector("#phraseTools .pt-keys");
+      if (!keys.getClientRects().length) doc.querySelector('#phraseTools [data-mode="keys"]').click();
+      const key = keys.querySelector('[data-pitch-index="0"]');
+      assert(key.getClientRects().length, "piano key not visible");
+      key.click();
+      await wait(90);
+      const step = project.getState().phrases[0][2];
+      assert(step.note === 60 && step.instrument === 0, "piano input lost pitch or Instrument");
+      doc.querySelector('#phraseTools [data-mode="steps"]').click();
+      const pad = doc.querySelector('#phraseTools [data-step-index="3"]');
+      pad.click();
+      await wait(90);
+      assert(project.getState().phrases[0][3].instrument === 0 && project.getState().phrases[0][3].note === 60,
+        "pad did not write the selected Instrument");
+      doc.querySelector("#undoButton").click();
+      await wait(90);
+      assert(project.getState().phrases[0][3].note === -1 && project.getState().phrases[0][2].instrument === 0,
+        "pad and key must be independent undo units");
       project.setTempo(137, { source: "alpha-browser-user-journey" });
       assert(session.snapshot().dirty === true, "project editing should be marked unsaved");
       doc.querySelector("#playButton").click();

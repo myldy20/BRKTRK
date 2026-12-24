@@ -6,7 +6,7 @@
     return Object.freeze({
       note: Number.isFinite(Number(step.note)) ? Number(step.note) : EMPTY,
       velocity: clamp(step.velocity ?? 100, 1, 127),
-      instrument: Number(step.instrument) < 0 ? EMPTY : clamp(step.instrument ?? EMPTY, 0, 15),
+      instrument: clamp(step.instrument ?? EMPTY, EMPTY, 255),
     });
   }
 

@@ -43,11 +43,10 @@
     return clamp(integer(value, "Velocity"), 1, 127);
   }
 
-  function normalizeInstrument(value, project) {
-    const numeric = integer(value, "Instrument");
-    if (numeric < 0) return EMPTY;
-    const max = Math.max(0, (project.instruments?.length ?? 16) - 1);
-    return clamp(numeric, 0, Math.min(255, max));
+  // References are sparse 00–FF IDs, independent of the old instruments array.
+  // An edit must preserve an unresolved ID just like a save/reopen does.
+  function normalizeInstrument(value) {
+    return normalizeStoredInstrument(value);
   }
 
   function normalizeStoredInstrument(value) {

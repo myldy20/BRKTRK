@@ -113,9 +113,19 @@
     // #364 closed. Clamp first: the publish that brings us here runs before
     // that render.
     if (changeSet.subtype === "history.undo" || changeSet.subtype === "history.redo") {
-      // The restore change set carries history metadata, not the object ids,
-      // so the answer comes from the restored project itself: the cell the
-      // cursor is standing on names the reference that survived the restore.
+      // Only follow the affected link if the user is still editing it.
+      // Otherwise preserve their current position, including reused phrases.
+      const created = changeSet.transaction?.trackCreation;
+      if (created?.previous && state.songRow === created.row && state.focus?.pane === "phrase") {
+        const opened = { track: created.track, chain: created.chainId, phrase: created.phraseId, chainRow: 0 };
+        const [from, to] = changeSet.subtype === "history.undo"
+          ? [opened, created.previous] : [created.previous, opened];
+        if (state.track === from.track && state.chain === from.chain && state.phrase === from.phrase
+            && Object.hasOwn(model.chains, to.chain) && Object.hasOwn(model.phrases, to.phrase)) {
+          Object.assign(state, to, { lastChain: to.chain, lastPhrase: to.phrase });
+        }
+      }
+      // For any other deletion prefer the surviving object at the cursor.
       const lowest = (pool) => {
         const ids = Object.keys(pool ?? {}).map(Number).filter(Number.isInteger).sort((a, b) => a - b);
         return ids.length ? ids[0] : null;

@@ -135,6 +135,31 @@
     if (!projectStore || projectStore.owner !== "project") throw new TypeError("Structural domain requires ProjectStore");
     const project = projectStore.getState();
 
+    // Reserve both IDs before changing the graph. A failure or one Undo
+    // must leave neither a dangling reference nor an empty orphan.
+    function createTrackPhrase(row, track, metadata = {}) {
+      if (!Number.isInteger(row) || !Number.isInteger(track) || project.song?.[row]?.[track] !== EMPTY) {
+        return { mutated: false, reason: "cell-not-empty" };
+      }
+      const chainId = safeFreshId(project, "chain");
+      const phraseId = safeFreshId(project, "phrase");
+      if (chainId == null || phraseId == null) return { mutated: false, reason: "pool-full" };
+      ensureChain(project, chainId);
+      ensurePhrase(project, phraseId);
+      project.chains[chainId][0].phrase = phraseId;
+      project.song[row][track] = chainId;
+      const changeSet = storeTypes.createProjectChangeSet({
+        kind: "structure", subtype: "song.chainRef", target: "structure.song.trackPhrase",
+        path: ["song", row, track], before: EMPTY, after: chainId,
+        persistsProject: true, affectsPlayback: true, structuralPlayback: true,
+        renderTargets: [`song.cell.${row}.${track}`, "structure.song.context", "structure.chain.context"],
+        source: metadata.source,
+        transaction: { operation: "create-track-phrase", row, track, chainId, phraseId, previous: metadata.previous },
+      });
+      publish(projectStore, changeSet);
+      return { mutated: true, chainId, phraseId, changeSet };
+    }
+
     function setSongChainRef(rowValue, trackValue, value, metadata = {}) {
       const row = normalizeSongRow(rowValue, project);
       const track = normalizeTrack(trackValue, project);
@@ -466,6 +491,7 @@
 
     return Object.freeze({
       setSongChainRef,
+      createTrackPhrase,
       setChainPhraseRef,
       setChainTranspose,
       readSongCell,

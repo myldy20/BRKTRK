@@ -26,7 +26,6 @@
 // descriptors and audible output through it.
 
 const assert = require("node:assert/strict");
-const { execFileSync } = require("node:child_process");
 const { readFileSync } = require("node:fs");
 const { join } = require("node:path");
 const vm = require("node:vm");
@@ -183,7 +182,7 @@ assert.ok(registeredProcessors.has("brktrk-runtime-diagnostics"), "the diagnosti
 
 // --- 4. the host-composed engine module registers and plays in that scope ---
 
-execFileSync(process.execPath, ["scripts/build-dev-engine-store.mjs"], { cwd: repoRoot, stdio: "pipe" });
+const fixtureStore = require("../scripts/fixture-engine-store.cjs")();
 
 const packageDomain = require("./engine-package-domain.js");
 require("./engine-package-loader.js");
@@ -200,9 +199,9 @@ require("./production-engine-host.js");
 const host = globalThis.BRKTRKProductionEngineHost;
 
 async function main() {
-  const catalog = packageDomain.normalizeCatalog(JSON.parse(read("web/engines/catalog-v1.json")));
+  const catalog = packageDomain.normalizeCatalog(JSON.parse(readFileSync(join(fixtureStore, "catalog-v1.json"), "utf8")));
   const entry = catalog.entries[0];
-  const archive = new Uint8Array(readFileSync(join(repoRoot, "web/engines", entry.packageUrl.replace(/^\.\//, ""))));
+  const archive = new Uint8Array(readFileSync(join(fixtureStore, entry.packageUrl.replace(/^\.\//, ""))));
   const parsed = tarDomain.parseTar(zlib.gunzipSync(archive));
   const loader = packageLoader.createPackageLoader({
     readPackage: async () => ({ packageBytes: archive, manifest: parsed.manifest, files: parsed.files }),

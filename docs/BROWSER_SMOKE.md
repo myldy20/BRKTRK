@@ -1,25 +1,18 @@
-# Public browser smoke
+# Public browser checks
 
-The public source includes a Chrome DevTools smoke on a temporary `localhost`
-origin. It uses only `Node.js 22+`, Python 3 and `google-chrome`, plus the
-local development synth. It does not contact private servers or use production
-sound packages.
+Use Node.js 22 or later, Python 3 and a local `google-chrome` binary. Run from the repository root.
 
-From the exported checkout:
+    npm test
+    npm run build:store
+    npm run build:web
+    BRKTRK_WEB_DIR=dist npm run test:browser
+    node scripts/qualify-modal-project-journey.mjs --locked-dist
+    node scripts/qualify-modal-project-journey.mjs --locked-bogie-dist
 
-    npm run dev:engine
-    npm run test:browser
+The first browser check serves a clean build on a temporary loopback origin and runs in isolated Chromium profiles at 1210 and 390 pixels. It checks startup, verified Poly and FM packages, an empty instrument bank, slot changes, track creation and undo, piano and pad input, Play and Stop, project save, full reload, reopen and engine replacement.
 
-The test boots the real editor at 1210px desktop and 390px narrow/phone
-viewport, waits for native browser-writer input readiness, verifies the actual
-UI shell/transport and ProjectStore, fetches the development synth catalog
-and uses the production package verification path to retrieve and hash-check
-the real BRK DEV POLY archive. It expects nine synth parameters.
+The Modal and Bogie checks exercise the locked engine archives. They measure output in the browser and check instrument identity through the project file lifecycle. Keep the two release checks after the developer package build and release installation. `npm run build:store` runs both preparation steps.
 
-This is an executable **first-run startup/engine-availability smoke**. It
-does not imply audible playback, real touch gesture qualification, PWA offline
-acceptance or the separate full trusted physical matrix. Existing Sound knob
-physical hit target issue #525 stays unresolved until retested.
+For a quick test of unbundled source with the two development engines, use `npm run dev:engine` followed by `npm run test:browser`. The development build resets the local catalog. Run `npm run build:store` to restore all four engines.
 
-Public GitHub-hosted CI runs the same smoke for fork PRs using an ephemeral
-runner with read-only repository access.
+A narrow Chromium viewport exercises responsive layout. Physical phone gestures, audio hardware and browser-specific file pickers need separate acceptance. See the [tracker audit](TRACKER_AUDIT.md) for a manual checklist.

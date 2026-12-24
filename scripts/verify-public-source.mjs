@@ -148,6 +148,11 @@ const tests = [
   "web/worklet-global-scope-contract.test.cjs",
   "web/workspace-context-renderer.test.cjs"
 ];
+// Keep the explicit list above as a guard against accidental removals, and
+// run new regressions even when their author forgets to register a filename.
+for (const name of readdirSync("web").sort()) {
+  if (name.endsWith(".test.cjs") && !tests.includes("web/" + name)) tests.push("web/" + name);
+}
 const fail = (s) => { throw new Error("Public source verification: " + s); };
 const read = (p) => readFileSync(p, "utf8");
 if (Number(process.versions.node.split(".")[0]) < 22) fail("Node.js 22+ required");

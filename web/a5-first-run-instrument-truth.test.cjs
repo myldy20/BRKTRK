@@ -97,6 +97,18 @@ const plain = (value) => JSON.parse(JSON.stringify(value));
   assert.equal(edited.assignStarterPhraseInstrument(0).mutated, false);
   assert.equal(edited.getState().phrases[0][0].instrument, -1, "custom note must never be assigned implicitly");
 
+  for (const customize of [
+    model => { model.phrases[0][0].velocity++; },
+    model => { model.phrases[0][8].condition = { probability: 80, every: 2, offset: 0 }; },
+    model => { model.chains[0][1].phrase = 0; },
+    model => { model.song[0][1] = 0; },
+    model => { model.tempo++; },
+  ]) {
+    const altered = new ProjectStore(plain(makeInitialModel()));
+    altered.createProductionInstrument(0, instrument);
+    customize(altered.getState());
+    assert.equal(altered.assignStarterPhraseInstrument(0).mutated, false);
+  }
   const restored = new ProjectStore(plain(makeInitialModel()));
   restored.createProductionInstrument(0, instrument);
   restored.getState().projectName = "MY SONG";
