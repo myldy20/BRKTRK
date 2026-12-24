@@ -6,7 +6,6 @@
 // engine it ships actually renders audio through the real ABI-v1 runtime.
 
 const assert = require("node:assert/strict");
-const { execFileSync } = require("node:child_process");
 const { readFileSync } = require("node:fs");
 const { join } = require("node:path");
 
@@ -28,12 +27,12 @@ const packageLoader = globalThis.BRKTRKEnginePackageLoader;
 const tarDomain = globalThis.BRKTRKEnginePackageTarDomain;
 
 const repoRoot = join(__dirname, "..");
-execFileSync(process.execPath, ["scripts/build-dev-engine-store.mjs"], { cwd: repoRoot, stdio: "pipe" });
+const fixtureStore = require("../scripts/fixture-engine-store.cjs")();
 
 // --- the built store must satisfy the production catalog/package contract ---
 
 const catalog = packageDomain.normalizeCatalog(
-  JSON.parse(readFileSync(join(repoRoot, "web/engines/catalog-v1.json"), "utf8")),
+  JSON.parse(readFileSync(join(fixtureStore, "catalog-v1.json"), "utf8")),
 );
 assert.equal(catalog.entries.length, 2, "public alpha must expose two independently pinned GPL engines");
 assert.equal(catalog.entries[1].engineId, "brk-dev-fm");
@@ -50,7 +49,7 @@ assert.equal(entry.packageSha256,
   "the previously published dev-poly archive SHA must not change when new engines are added");
 assert.notEqual(entry.moduleId, "design.myldy.brk-wav", "development engine must not claim the production module id");
 
-const archive = new Uint8Array(readFileSync(join(repoRoot, "web/engines", entry.packageUrl.replace(/^\.\//, ""))));
+const archive = new Uint8Array(readFileSync(join(fixtureStore, entry.packageUrl.replace(/^\.\//, ""))));
 // The transported archive is gzipped, exactly as the browser fetches it.
 const parsed = tarDomain.parseTar(require("node:zlib").gunzipSync(archive));
 
@@ -660,7 +659,7 @@ async function main() {
   // FM is a separate hash-pinned GPL runtime, not another name for a
   // dev-poly preset. Verify the full transported archive and real ABI audio.
   const fmEntry = catalog.entries[1];
-  const fmArchive = new Uint8Array(readFileSync(join(repoRoot, "web/engines", fmEntry.packageUrl.replace(/^\.\//, ""))));
+  const fmArchive = new Uint8Array(readFileSync(join(fixtureStore, fmEntry.packageUrl.replace(/^\.\//, ""))));
   const fmParsed = tarDomain.parseTar(require("node:zlib").gunzipSync(fmArchive));
   const fmLoader = packageLoader.createPackageLoader({
     readPackage: async () => ({ packageBytes: fmArchive, manifest: fmParsed.manifest, files: fmParsed.files }),

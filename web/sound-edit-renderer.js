@@ -531,14 +531,13 @@
       path: ["poolBrowsing", "instrument"],
       renderTargets: ["navigation.context", "navigation.focus"],
     });
+    if (typeof renderInspectorIdentity === "function") renderInspectorIdentity();
     renderProductionSurface();
     return true;
   }
 
-  function toolbar(slot, instrument, view, onEngineChange = null) {
+  function slotPicker(slot) {
     const project = globalThis.BRKTRKStores.project.getState();
-    const bar = document.createElement("div");
-    bar.className = "a4a-sound-toolbar";
     const slotLabelEl = document.createElement("label");
     slotLabelEl.append("INST");
     const slotSelect = document.createElement("select");
@@ -552,7 +551,13 @@
     }
     slotSelect.addEventListener("change", () => navigateInstrument(Number(slotSelect.value)));
     slotLabelEl.append(slotSelect);
+    return slotLabelEl;
+  }
 
+  function toolbar(slot, instrument, view, onEngineChange = null) {
+    const bar = document.createElement("div");
+    bar.className = "a4a-sound-toolbar";
+    const slotLabelEl = slotPicker(slot);
     const nameLabel = document.createElement("label");
     nameLabel.append("NAME");
     const name = document.createElement("input");
@@ -803,6 +808,7 @@
         };
         wheel.addEventListener("pointerup", finish);
         wheel.addEventListener("pointercancel", finish);
+        wheel.addEventListener("lostpointercapture", finish);
         card.append(wheel);
         paintKnob(wheel, value);
       } else card.append(input);
@@ -986,7 +992,13 @@
     shell.className = "a4a-sound-shell";
     shell.dataset.productionInstrument = String(slot);
     shell.dataset.enginePackage = view.entry.packageSha256;
-    const rerender = () => renderVerifiedInstrument(inspector, slot, globalThis.BRKTRKStores.project.getState().instrumentPool?.[slot] ?? instrument, view);
+    const rerender = () => {
+      const current = globalThis.BRKTRKStores.project.getState().instrumentPool?.[slot];
+      if (state.instrument === slot && shell.isConnected
+          && current?.engineRef?.resolvedPackageSha256 === instrument.engineRef.resolvedPackageSha256) {
+        renderVerifiedInstrument(inspector, slot, current, view);
+      }
+    };
     const bar = toolbar(slot, instrument, view, () => {
       const previous = shell.querySelector(".a4a-engine-replace-panel");
       if (previous) { previous.remove(); return; }
@@ -1075,6 +1087,9 @@
   async function createFromCatalog(slot, entry, button, status) {
     const host = globalThis.BRKTRKProductionEngineHost;
     const stores = globalThis.BRKTRKStores;
+    const pool = stores.project.getState().instrumentPool;
+    const selector = button.closest(".a4a-create-row")?.querySelector("select");
+    if (selector) selector.disabled = true;
     button.disabled = true;
     status.textContent = "VERIFYING PACKAGE…";
     try {
@@ -1086,15 +1101,24 @@
         resolvedPackageSha256: entry.packageSha256,
         channel: entry.channel ?? "stable",
       }, { channel: entry.channel ?? "stable" });
+      if (!button.isConnected || stores.project.getState().instrumentPool !== pool) {
+        throw new Error("Project or Instrument selection changed");
+      }
       stores.project.createProductionInstrument(slot, buildCreationInput(view, slot), { source: "a4-sound-create" });
-      const starter = stores.project.assignStarterPhraseInstrument(slot, { source: "a4-first-instrument-starter" });
+      const binding = globalThis.BRKTRKProjectFileSession?.snapshot()?.bindingMode;
+      const starter = !binding || binding === "none"
+        ? stores.project.assignStarterPhraseInstrument(slot, { source: "a4-first-instrument-starter" })
+        : { mutated: false };
       status.textContent = starter.mutated ? "CREATED · STARTER PATTERN READY" : "CREATED";
       renderProductionSurface();
+      return true;
     } catch (error) {
       console.error(error);
       status.textContent = `CREATE FAILED · ${String(error?.message ?? error)}`;
       status.classList.add("a4a-error");
       button.disabled = false;
+      if (selector) selector.disabled = false;
+      return false;
     }
   }
 
@@ -1230,12 +1254,16 @@
   }
 
   function renderCreatePanel(inspector, slot) {
-    inspector.querySelector(".a4a-create-panel")?.remove();
+    // Empty slots need their own navigation. Never leave a live old synth
+    // (including its preset subscriptions and parameter writers) underneath.
+    const bar = document.createElement("div");
+    bar.className = "a4a-sound-toolbar";
+    bar.append(slotPicker(slot));
     const panel = document.createElement("div");
     panel.className = "a4a-create-panel";
     panel.dataset.productionSlot = String(slot);
     const title = document.createElement("strong");
-    title.textContent = `PRODUCTION INSTRUMENT ${Number(slot).toString(16).toUpperCase().padStart(2, "0")}`;
+    title.textContent = `NEW INSTRUMENT ${Number(slot).toString(16).toUpperCase().padStart(2, "0")}`;
     const row = document.createElement("div");
     row.className = "a4a-create-row";
     const select = document.createElement("select");
@@ -1306,7 +1334,8 @@
     });
     row.append(select, button);
     panel.append(title, row, status);
-    inspector.prepend(panel);
+    inspector.replaceChildren(bar, panel);
+    globalThis.BRKTRKSoundPresetSurface?.disposeDetachedPanels?.();
     return panel;
   }
 
@@ -1345,7 +1374,7 @@
 
     if (!instrument) {
       renderCreatePanel(inspector, slot);
-      ensureCatalog()
+      if (!host.catalogCandidates().length) ensureCatalog()
         .then(() => { if (token === renderToken && !stores.project.getState().instrumentPool?.[slot]) renderCreatePanel(inspector, slot); })
         .catch((error) => {
           if (token !== renderToken) return;
@@ -1519,6 +1548,8 @@
     catalogPickerGroups,
     catalogEngineChoices,
     prefetchCatalogEngine,
+    ensureCatalog,
+    createFromCatalog,
     defaultCatalogIndex,
     selectedCatalogCandidate,
     refreshCardSelection,

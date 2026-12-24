@@ -93,6 +93,7 @@
   renderPlayheads = function p35RenderPlayheads() {
     clearPlaybackDecorations();
     const playhead = state.playhead;
+    globalThis.BRKTRKPhraseTools?.paintHead(playhead);
     const context = playhead?.context ?? null;
     renderPlaybackContext(context);
     if (!context || playhead.step < 0) return;

@@ -8,7 +8,14 @@ This public-source candidate corresponds to Web 0.9.0. The original BRKTRK host 
 
 Open [BRKTRK on GitHub Pages](https://myldy20.github.io/BRKTRK/). The browser runs the tracker locally. Its catalog includes BRK DEV POLY, BRK DEV FM, BRK Modal and the BRK Bogie drum engine. Engine packages load on demand and projects retain their exact package hash.
 
-To use Modal, open the SOUND panel, select **BRK MODAL** and create an Instrument; its factory presets are in the preset selector.
+## First session
+
+1. In **Phrase**, tap **BOGIE** for drums, **MODAL** for a resonator, **POLY** or **FM** for a synth. The first tap creates and auditions the instrument.
+2. Open **KEYS** to enter pitches or **STEPS** to toggle the 16 rows. Use **TOOLS** for per-row velocity, probability, retrigger and cut, or to rotate and transpose a phrase.
+3. Choose an empty track from **T1** and add another instrument with **+**. Press **ALL** then **PLAY** to hear the song. Tap **ALL** again to return to automatic playback scope.
+4. Open **EDIT** to adjust the sound or audition presets. Use **SAVE AS** to keep a portable project file.
+
+See the [tracker audit and shortcuts](docs/TRACKER_AUDIT.md) for editing behavior, verification and remaining limitations.
 
 ## Run it
 

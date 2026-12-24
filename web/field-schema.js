@@ -65,6 +65,13 @@
     return raw < 0 ? EMPTY : clampValue(Math.round(raw), 0, 255);
   }
 
+  // Only seed a newly entered note. Imported silent notes, explicit row
+  // assignments (including unresolved IDs) and playback retain their meaning.
+  function entryInstrument(step, selected, pool) {
+    if (step?.instrument >= 0 || step?.note >= 0) return step.instrument ?? EMPTY;
+    return pool?.[selected]?.engineRef ? selected : EMPTY;
+  }
+
   function referenceExists(env, descriptor, value) {
     if (!descriptor.referenceKind || value < 0) return false;
     if (descriptor.referenceKind === "chain") return Object.hasOwn(env.model.chains, value);
@@ -86,6 +93,14 @@
         for (const entry of chain ?? []) {
           const value = entry?.phrase;
           if (Number.isInteger(value) && value >= 0 && value <= 255) referenced.add(value);
+        }
+      }
+    }
+    if (referenceKind === "instrument") {
+      for (const rows of Object.values(env.model.phrases ?? {})) {
+        for (const step of rows ?? []) {
+          if (step.instrument >= 0) referenced.add(step.instrument);
+          for (const event of step.parameterEvents ?? []) referenced.add(event.instrumentId);
         }
       }
     }
@@ -187,7 +202,18 @@
       emptyValue: EMPTY, noteOffValue: NOTE_OFF, changeKind: "note", affectsPlayback: true, persistsProject: true,
       read: (env, cursor) => phraseStep(env, cursor, false)?.note ?? EMPTY,
       write: (env, cursor, value, options = {}) => {
-        const mutation = phraseStepDomain(env).setField(env.state.phrase, cursor.row, "note", value, options);
+        const domain = phraseStepDomain(env);
+        const step = phraseStep(env, cursor, false);
+        const selected = navigationEntry(env)?.getWriteInstrument?.(env.model.instrumentPool) ?? env.state.instrument;
+        const instrument = entryInstrument(step, selected, env.model.instrumentPool);
+        // Publish a single undoable step while preserving the scalar Field API.
+        let mutation;
+        if (value >= 0 && instrument >= 0 && step?.instrument === EMPTY) {
+          const change = domain.writeStep(env.state.phrase, cursor.row, { note: value, instrument }, options);
+          mutation = { ...change, before: change.before.note, after: change.after.note, value: change.after.note };
+        } else {
+          mutation = domain.setField(env.state.phrase, cursor.row, "note", value, options);
+        }
         if (mutation.after >= 0) {
           const octave = Math.floor(mutation.after / 12) - 1;
           requiredNavigationEntry(env).setPreparedValue("octave", octave, { source: options.source ?? "field-schema-note" });
@@ -436,7 +462,7 @@
     }
     if (descriptor.type === "note") {
       if (before >= 0) return { descriptor, before, after: before, mutated: false, preview: true, metadata: interactionOptions(options) };
-      return write(env, descriptor, descriptor.insertSeed?.(env) ?? descriptor.defaultValue, options, cursor);
+      return { ...write(env, descriptor, descriptor.insertSeed?.(env) ?? descriptor.defaultValue, options, cursor), preview: true };
     }
     if (before === descriptor.emptyValue || !Number.isFinite(before)) return write(env, descriptor, descriptor.defaultValue, options, cursor);
     return write(env, descriptor, before + descriptor.fineStep, options, cursor);
@@ -459,7 +485,7 @@
 
   const api = Object.freeze({
     EMPTY, NOTE_OFF, descriptors: Object.freeze(descriptors), specialDescriptors: Object.freeze(specialDescriptors),
-    resolve, read, write, adjust, insert, clear, reset, format, parse, intent, referenceExists, inboundReferenceIds, firstMissingReference,
+    resolve, read, write, adjust, insert, clear, reset, format, parse, intent, entryInstrument, referenceExists, inboundReferenceIds, firstMissingReference,
   });
 
   globalThis.BRKTRKFieldSchema = api;

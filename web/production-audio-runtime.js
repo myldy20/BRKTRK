@@ -62,6 +62,12 @@
     let gateway = null;
     const trackLeft = Array.from({ length: tracks }, () => new Float32Array(MAX_BLOCK_FRAMES));
     const trackRight = Array.from({ length: tracks }, () => new Float32Array(MAX_BLOCK_FRAMES));
+    // De-zipper the post-insert bus, including mute. Keep the previous
+    // coefficient across render quanta, even when a drag retargets mid-ramp.
+    const mixFrames = Math.max(1, Math.round(sampleRate * 0.004));
+    const envelopes = Array.from({ length: tracks }, () => ({
+      initialized: false, left: 0, right: 0, targetL: 0, targetR: 0, remaining: 0,
+    }));
     const trackInsertChains = Array.from({ length: tracks }, () => trackInsertFxDomain.createChain(sampleRate));
     let trackInsertFx = trackInsertFxDomain.normalizeTracks([], tracks);
     const pendingParameters = new Map();
@@ -655,13 +661,41 @@
           tracked.productionTrack = track;
           throw tracked;
         }
-        const mix = trackMix?.[track] ?? { gain: 1, mute: false, pan: 0 };
-        if (mix.mute || Number(mix.gain) <= 0) continue;
-        const pan = Math.max(-1, Math.min(1, Number(mix.pan) || 0));
-        const gain = Math.max(0, Math.min(1, Number(mix.gain) || 0));
+        const mix = trackMix?.[track];
+        const pan = Math.max(-1, Math.min(1, Number(mix?.pan) || 0));
+        const gain = mix?.mute ? 0 : Math.max(0, Math.min(1, Number(mix?.gain ?? 1) || 0));
         const leftGain = gain * Math.sqrt((1 - pan) * 0.5);
         const rightGain = gain * Math.sqrt((1 + pan) * 0.5);
-        for (let frame = 0; frame < blockFrames; frame += 1) { left[frame] += dryLeft[frame] * leftGain; right[frame] += dryRight[frame] * rightGain; }
+        const env = envelopes[track];
+        if (!env.initialized) {
+          env.left = env.targetL = leftGain;
+          env.right = env.targetR = rightGain;
+          env.remaining = 0;
+          env.initialized = true;
+        } else if (env.targetL !== leftGain || env.targetR !== rightGain) {
+          env.targetL = leftGain;
+          env.targetR = rightGain;
+          env.remaining = mixFrames;
+        }
+        let frame = 0;
+        if (env.remaining > 0) {
+          const dL = (leftGain - env.left) / env.remaining;
+          const dR = (rightGain - env.right) / env.remaining;
+          const count = Math.min(env.remaining, blockFrames);
+          for (; frame < count; frame += 1) {
+            env.left += dL;
+            env.right += dR;
+            left[frame] += dryLeft[frame] * env.left;
+            right[frame] += dryRight[frame] * env.right;
+          }
+          env.remaining -= count;
+          if (!env.remaining) { env.left = leftGain; env.right = rightGain; }
+        }
+        if (gain === 0) continue;
+        for (; frame < blockFrames; frame += 1) {
+          left[frame] += dryLeft[frame] * leftGain;
+          right[frame] += dryRight[frame] * rightGain;
+        }
       }
     }
 
@@ -676,6 +710,7 @@
     }
 
     function stop() {
+      for (const env of envelopes) env.initialized = false;
       transportActive = false;
       if (blockActive) {
         try { endBlock(); }

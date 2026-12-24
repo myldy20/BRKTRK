@@ -80,6 +80,7 @@
     const pair = entryTypes.preparedPairFromStep(step);
     entryState.setPreparedEntry({
       ...pair,
+      instrument: fields.entryInstrument(step, entryState.getWriteInstrument(model.instrumentPool), model.instrumentPool),
       ...(Object.hasOwn(options, "locked") ? { locked: Boolean(options.locked) } : {}),
     }, { source: options.source ?? "note-editor-sync-row" });
     return true;

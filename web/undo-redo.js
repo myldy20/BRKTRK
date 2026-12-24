@@ -249,6 +249,7 @@
         historyAction: action,
         historyEntryId: entry.id,
         originalTarget: entry.target,
+        ...(entry.transaction?.operation === "create-track-phrase" ? { trackCreation: clone(entry.transaction) } : {}),
         originalSubtype: original.subtype ?? null,
         originalPath: Object.freeze(originalPath),
         originalAffectsPlayback,

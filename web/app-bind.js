@@ -19,6 +19,7 @@ const DYNAMIC_STYLE_ASSETS = Object.freeze([
   "./ux1-desktop-shell.css",
   "./ux1-context-sheet.css",
   "./ux1-sound-workbench.css",
+  "./phrase-tools.css",
 ]);
 
 const DYNAMIC_SCRIPT_ASSETS = Object.freeze([
@@ -61,6 +62,7 @@ const DYNAMIC_SCRIPT_ASSETS = Object.freeze([
   "./navigation-entry-state.js",
   "./store-runtime-adapters.js",
   "./production-engine-store-sync.js",
+  "./note-preview.js",
   "./project-file.js",
   "./project-file-session-store.js",
   "./audio-lifecycle.js",
@@ -118,6 +120,7 @@ const DYNAMIC_SCRIPT_ASSETS = Object.freeze([
   "./track-insert-fx-surface.js",
   "./sw-update-handover.js",
   "./architecture-convergence-c3.js",
+  "./phrase-tools.js",
 ]);
 
 const dynamicRuntimeTiming = {

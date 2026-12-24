@@ -430,6 +430,33 @@ assert.ok(teardownMessages.some((message) => message.type === "production-engine
       "Track gain must remain after insert FX on both channels");
   }
 
+  // Constant test signal. A live mute at 48 kHz takes 192 frames, spans
+  // multiple render quanta and can be retargeted from the instantaneous gain.
+  let cursor = 9128;
+  function renderMix(count, mix) {
+    const left = new Float32Array(count), right = new Float32Array(count);
+    off.instance.beginBlock(cursor, count);
+    off.instance.renderInto(left, right, [mix]);
+    off.instance.endBlock();
+    cursor += count;
+    return { left, right };
+  }
+  const initial = off.left.at(-1);
+  assert.ok(initial > 0);
+  const fade = [...renderMix(128, { mute: true }).left, ...renderMix(65, { mute: true }).left];
+  for (let i = 0; i < fade.length; i++) {
+    assert.ok(Math.abs(fade[i] - initial * Math.max(0, 1 - (i + 1) / 192)) < 1e-6,
+      "mute discontinuity at sample " + i);
+  }
+  assert.equal(fade.at(-1), 0);
+  const rising = renderMix(32, { pan: 0, gain: 1 });
+  const turning = renderMix(128, { pan: 1, gain: 0.75 });
+  assert.ok(Math.abs(rising.left.at(-1) - initial / 6) < 1e-6);
+  assert.ok(Math.abs(turning.left[0] - rising.left.at(-1) * 191 / 192) < 1e-6);
+  const settled = renderMix(65, { pan: 1, gain: 0.75 });
+  assert.equal(settled.left.at(-1), 0);
+  assert.ok(Math.abs(settled.right.at(-1) - off.right.at(-1) * Math.SQRT2 * 0.75) < 1e-6);
+
   const muted = production.createProductionAudioRuntime({ sampleRate: 48000, trackCount: 1 });
   muted.configureInstruments({ 3: instrument });
   muted.configureTrackInsertFx([[

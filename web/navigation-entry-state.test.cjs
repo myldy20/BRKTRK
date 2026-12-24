@@ -24,6 +24,14 @@ store.subscribe("navigation", (changeSet) => changes.push(changeSet));
 const domain = entryStateTypes.install(store);
 
 assert.equal(store.entryState, domain);
+const pool = { 3: { engineRef: {} }, 255: { engineRef: {} } };
+assert.equal(domain.getWriteInstrument(pool), 3);
+domain.selectWriteInstrument(255);
+assert.equal(domain.getWriteInstrument(pool), 255);
+assert.equal(domain.getWriteInstrument({ 3: pool[3] }), 3);
+assert.equal(domain.getWriteInstrument({}), -1);
+domain.selectWriteInstrument(null);
+assert.equal(domain.getWriteInstrument(pool), 3);
 assert.equal(entryStateTypes.install(store), domain, "entry state must install exactly once");
 assert.equal(domain.getActiveSheet(), "note");
 assert.deepEqual(domain.getValueReturn(), { originCursor: null, returnSheet: null, returnCursor: null });

@@ -198,13 +198,15 @@
     }
 
     function auditionProductionNote(note, instrumentId = env.state.instrument, velocity = null) {
-      if (!env.audio?.ready || !Number.isFinite(Number(note)) || Number(note) < 0) return false;
-      const id = env.clamp(Math.round(Number(instrumentId) || 0), 0, 255);
+      if (!Number.isFinite(Number(note)) || Number(note) < 0 || env.state.playing) return false;
+      if (!Number.isInteger(instrumentId) || instrumentId < 0 || instrumentId > 255) return false;
+      const id = instrumentId;
       const instrument = projectStore.getState().instrumentPool?.[id];
       if (!instrument?.engineRef) return false;
       const row = env.phrase(env.state.phrase, false)?.[env.state.phraseRow];
       const resolvedVelocity = env.clamp(Math.round(Number(velocity ?? row?.velocity ?? 100) || 100), 1, 127);
-      return root.BRKTRKProductionEngineBootstrap?.audition?.({
+      const preview = root.BRKTRKNotePreview?.play ?? root.BRKTRKProductionEngineBootstrap?.audition;
+      return preview?.({
         track: env.clamp(Math.round(Number(env.state.track) || 0), 0, env.TRACKS - 1),
         instrumentId: id,
         note: env.clamp(Math.round(Number(note)), 0, 127),
@@ -598,7 +600,10 @@
         return { ...mutation, ...fail(command, `${kind} POOL FULL`) };
       }
       if (mutation.openChild) return openChild({ ...command, type: "hierarchy.openChild", source: command.source ?? "field-insert" });
-      if (mutation.preview && mutation.after >= 0) auditionProductionNote(mutation.after, env.state.instrument);
+      if (mutation.preview && mutation.after >= 0) {
+        const row = env.phrase(env.state.phrase, false)?.[fieldCursor(command).row];
+        auditionProductionNote(mutation.after, row?.instrument, row?.velocity);
+      }
       let navigationMutation = null;
       if (mutation.mutated && mutation.descriptor.id === "phrase.instrument" && mutation.after >= 0) {
         const current = captureContext();
@@ -792,6 +797,42 @@
         };
       }
       return null;
+    }
+
+    function openTrackPhrase(command) {
+      const { track, row } = command;
+      const before = snapshot();
+      if (!Number.isInteger(track) || track < 0 || track >= env.TRACKS || row !== env.state.songRow) {
+        return fail(command, "SONG ROW CHANGED · SELECT TRACK AGAIN");
+      }
+      let chain = env.model.song[row]?.[track];
+      if (chain !== command.chain) return fail(command, "TRACK CHANGED · SELECT AGAIN");
+      const previous = captureContext();
+      let created;
+      if (chain === env.EMPTY && command.create) {
+        created = projectStore.structure.createTrackPhrase(row, track, {
+          source: command.source,
+          previous: { track: previous.track, chain: previous.chain, chainRow: previous.chainRow, phrase: previous.phrase },
+        });
+        if (!created.mutated) return fail(command, "NO FREE CHAIN OR PHRASE");
+        chain = created.chainId;
+      }
+      const chainRow = firstPopulatedChainRow(chain);
+      const phrase = env.chain(chain, false)?.[chainRow]?.phrase;
+      if (!(phrase >= 0 && env.phrase(phrase, false))) return fail(command, "OPEN CHAIN TO LINK A PHRASE");
+      const step = env.phrase(phrase, false).find(row => row.note >= 0 && row.instrument >= 0);
+      const target = {
+        ...previous, activeWorkspace: "phrase", view: "phrase", track,
+        chain, lastChain: chain, chainRow, phrase, lastPhrase: phrase,
+        instrument: step?.instrument ?? previous.instrument, phraseRow: 0,
+        focus: { pane: "phrase", row: 0, col: 0 },
+      };
+      const mutation = navigationStore.restoreContext(target, {
+        source: command.source, subtype: "workspace", target: "navigation.workspace",
+        path: ["activeWorkspace"], renderTargets: ["navigation.workspace", "navigation.context", "navigation.focus"],
+      });
+      renderWorkspaceMutation(mutation, `T${track + 1} · PHRASE ${env.hex(phrase)}`);
+      return commit(command, before, previous, target, created ? { projectChangeSet: created.changeSet } : mutation);
     }
 
     function openExistingContext(command) {
@@ -1020,7 +1061,7 @@
       const before = snapshot();
       const transaction = command.transaction?.kind === "prepared-note-entry" ? command.transaction : null;
       let mutation;
-      let auditionInstrument = env.state.instrument;
+      let auditionInstrument = env.EMPTY;
       let auditionVelocity = null;
 
       if (transaction) {
@@ -1038,9 +1079,10 @@
           auditionInstrument = domainMutation.after.instrument;
         }
         auditionVelocity = domainMutation.after.velocity;
-        if (domainMutation.after.note >= 0) entryState.setPreparedValue("octave", Math.floor(domainMutation.after.note / 12) - 1, { source: command.source ?? "note.write" });
+        if (domainMutation.after.note >= 0 && command.source !== "phrase-tools") entryState.setPreparedValue("octave", Math.floor(domainMutation.after.note / 12) - 1, { source: command.source ?? "note.write" });
       } else {
         mutation = fields.write(env, descriptor, Number(command.value), { source: command.source ?? "note.write" });
+        auditionInstrument = env.phrase(env.state.phrase, false)?.[env.state.focus.row]?.instrument;
       }
 
       const writtenNote = transaction ? mutation.after.note : mutation.after;
@@ -1073,6 +1115,7 @@
         case "structure.duplicateAndRepoint": return duplicateAndRepoint(command);
         case "context.navigate": return occurrenceNavigate(command);
         case "context.openExisting": return openExistingContext(command);
+        case "context.trackPhrase": return openTrackPhrase(command);
         case "hierarchy.openChild": return openChild(command);
         case "hierarchy.return": return returnHierarchy(command);
         case "workspace.openMix": return openMix(command);
@@ -1165,12 +1208,18 @@
           return commit(command, before, oldValue, env.state.scope);
         }
         case "transport.toggle": {
+          root.BRKTRKNotePreview?.cancel();
+          if (!env.state.playing && root.BRKTRKPhraseTools?.needsInstrument()) {
+            root.BRKTRKPhraseTools.showInstruments();
+            return fail(command, "CHOOSE A SOUND TO PLAY", "amber");
+          }
           const before = snapshot();
           const oldValue = env.state.playing;
           await legacy.togglePlayback(Boolean(command.forceSong)); legacy.renderTransport();
           return commit(command, before, oldValue, env.state.playing);
         }
         case "transport.stop": {
+          root.BRKTRKNotePreview?.cancel();
           const before = snapshot();
           const oldValue = env.state.playing;
           legacy.stopPlayback(); legacy.renderTransport();

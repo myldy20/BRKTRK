@@ -62,7 +62,7 @@
     const rawEditStep = integerOr(source.editStep, integerOr(p3.editStep, 1));
     return {
       velocity: clamp(integerOr(source.velocity, integerOr(p3.nextVelocity, 100)), 1, 127),
-      instrument: clamp(integerOr(source.instrument, integerOr(p3.nextInstrument, fallbackInstrument)), -1, 15),
+      instrument: clamp(integerOr(source.instrument, integerOr(p3.nextInstrument, fallbackInstrument)), -1, 255),
       octave: clamp(integerOr(source.octave, integerOr(p3.noteOctave, 4)), -1, 9),
       editStep: EDIT_STEPS.includes(rawEditStep) ? rawEditStep : 1,
       preview: Object.hasOwn(source, "preview") ? Boolean(source.preview)
@@ -77,7 +77,7 @@
     const source = step && typeof step === "object" ? step : {};
     return Object.freeze({
       velocity: clamp(integerOr(source.velocity, 100), 1, 127),
-      instrument: clamp(integerOr(source.instrument, -1), -1, 15),
+      instrument: clamp(integerOr(source.instrument, -1), -1, 255),
     });
   }
 
@@ -92,7 +92,7 @@
     const current = normalizePreparedEntry(prepared ?? {}, {});
     const rowPair = preparedPairFromStep(step);
     const min = field === "velocity" ? 1 : -1;
-    const max = field === "velocity" ? 127 : 15;
+    const max = field === "velocity" ? 127 : 255;
     const value = clamp(Math.round(Number(current[field]) + Number(delta || 0)), min, max);
     return Object.freeze({
       field,
@@ -271,7 +271,22 @@
       };
     }
 
+    // The instrument being edited follows the cursor or a dock return.
+    // A deliberate choice for NEW notes should survive both operations.
+    let writeInstrument = null;
+    function selectWriteInstrument(id) {
+      writeInstrument = Number.isInteger(id) && id >= 0 && id <= 255 ? id : null;
+    }
+    function getWriteInstrument(pool = {}) {
+      if (pool[writeInstrument]?.engineRef) return writeInstrument;
+      if (pool[state.instrument]?.engineRef) return state.instrument;
+      const first = Object.keys(pool).find(id => pool[id]?.engineRef);
+      return first == null ? -1 : Number(first);
+    }
+
     const domain = Object.freeze({
+      getWriteInstrument,
+      selectWriteInstrument,
       getActiveSheet: () => normalizeSheet(state.p3.activeSheet),
       getPreparedEntry: () => clone(state.p3.preparedEntry),
       getValueReturn: () => clone(state.p3.valueReturn),
