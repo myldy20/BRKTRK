@@ -1253,7 +1253,23 @@
     return candidate?.compatibility?.compatible === true ? candidate : null;
   }
 
+  const createPanels = new WeakMap();
+
   function renderCreatePanel(inspector, slot) {
+    // A Worklet descriptor or a workspace refresh may arrive during package
+    // verification. Preserve the live picker for the same slot and project.
+    // A different slot, pool, catalog or set of names still replaces the DOM
+    // and invalidates the old CREATE request.
+    const pool = globalThis.BRKTRKStores.project.getState().instrumentPool;
+    const candidates = globalThis.BRKTRKProductionEngineHost.catalogCandidates();
+    const signature = JSON.stringify([
+      candidates.map(({ entry, compatibility }) => [entry.packageSha256, compatibility.code, compatibility.compatible]),
+      Object.entries(pool).map(([id, item]) => [id, item.name]),
+    ]);
+    const current = inspector.querySelector(".a4a-create-panel");
+    const previous = createPanels.get(current);
+    if (previous?.slot === slot && previous.pool === pool && previous.signature === signature) return current;
+
     // Empty slots need their own navigation. Never leave a live old synth
     // (including its preset subscriptions and parameter writers) underneath.
     const bar = document.createElement("div");
@@ -1268,7 +1284,6 @@
     row.className = "a4a-create-row";
     const select = document.createElement("select");
     select.setAttribute("aria-label", "Production synth engine");
-    const candidates = globalThis.BRKTRKProductionEngineHost.catalogCandidates();
     const choices = catalogEngineChoices(candidates);
     const identityOf = (candidate) => {
       const entry = candidate?.entry ?? {};
@@ -1334,6 +1349,7 @@
     });
     row.append(select, button);
     panel.append(title, row, status);
+    createPanels.set(panel, { slot, pool, signature });
     inspector.replaceChildren(bar, panel);
     globalThis.BRKTRKSoundPresetSurface?.disposeDetachedPanels?.();
     return panel;
@@ -1509,7 +1525,7 @@
     // unrelated interaction happens to redraw them.
     if (!descriptorSubscription) {
       descriptorSubscription = globalThis.BRKTRKProductionEngineHost.onEngineDescriptorsChanged?.(() => {
-        renderProductionSurface();
+        if (globalThis.BRKTRKStores.project.getState().instrumentPool?.[state.instrument]) renderProductionSurface();
       }) ?? null;
     }
     renderProductionSurface();

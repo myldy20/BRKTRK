@@ -148,11 +148,17 @@
       assert(fmCreate && !fmCreate.disabled && fmCreate.textContent === "CREATE",
         "choosing FM engine must make CREATE actionable");
       fmCreate.click();
+      // The prior instrument can publish its Worklet descriptors between
+      // CREATE and package verification. A redraw must not cancel this slot.
+      app.BRKTRKSoundEditRenderer.renderProductionSurface();
+      assert(fmCreate.isConnected && fmCreate.disabled && enginePicker.value === String(fmIndex),
+        "same-slot refresh discarded the pending FM creation or reset its picker");
       for (let attempt = 0; attempt < 160 && !project.getState().instrumentPool?.[1]; attempt += 1) {
         await wait(50);
       }
       assert(project.getState().instrumentPool?.[1]?.engineRef?.resolvedPackageSha256 === fmEntry.packageSha256,
-        "creating FM through Sound must use the exact independently verified package");
+        "creating FM through Sound must use the exact independently verified package · "
+        + (doc.querySelector("#instrumentInspector .a4a-sound-state")?.textContent ?? "panel replaced"));
       assert(project.getState().instrumentPool[0].engineRef.resolvedPackageSha256 === entry.packageSha256,
         "creating a second engine must not replace or re-pin the original");
       const backToPoly = doc.querySelector('#instrumentInspector select[aria-label="Production Instrument slot"]');
