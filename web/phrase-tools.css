@@ -174,3 +174,13 @@
   #inspectorPane[data-dock="sound"] .sound-heading { display: none; }
   #inspectorPane[data-dock="sound"] #instrumentInspector { margin-top: 0; }
 }
+@media (max-width: 359px) {
+  #appShell .topbar { grid-template-columns: minmax(0, 1fr) auto auto 36px; padding-inline: 4px; }
+  #appShell .brand-block { min-width: 0; padding-inline: 2px; overflow: hidden; }
+  #appShell .brand { font-size: 14px; letter-spacing: .13em; }
+  #appShell .tempo-button { width: 42px; min-width: 42px; }
+  #appShell .tempo-button strong { font-size: 15px; }
+  #appShell .transport-button { width: 38px; min-width: 38px; }
+  #phraseTools .pt-bar { grid-template-columns: 38px minmax(0, 1fr) 28px 33px repeat(3, 36px); }
+  #phraseTools .pt-track { padding-inline: 1px; }
+}
