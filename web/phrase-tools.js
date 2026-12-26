@@ -30,6 +30,40 @@
     return root + scale[degree % scale.length] + 12 * Math.floor(degree / scale.length);
   }
 
+  // INST carries forward over empty cells, even around the loop. A new
+  // hit can therefore retarget a note without ever touching its row.
+  function protectInheritance(rows, slot, replace) {
+    const blocked = new Set();
+    const anchors = [];
+    const compiler = globalThis.BRKTRKEventPlanCompiler ?? require("./event-plan-compiler.js");
+    const original = compiler.resolveCyclicInstrumentIds(rows);
+    const reliable = row => {
+      const condition = compiler.normalizeStepCondition(row.condition);
+      return condition.every === 1 && condition.probability === 100;
+    };
+    rows.forEach((row, index) => {
+      if (row.instrument !== -1 || row.note === -1 || (replace && !row.parameterEvents?.length)) return;
+      const gap = [];
+      let ambiguous = !!row.parameterEvents?.length;
+      for (let distance = 1; distance <= rows.length; distance++) {
+        // At a phrase boundary the incoming sound can differ between Chain,
+        // Song and a solo loop. Never hard-code a guess into a shared phrase.
+        if (distance > index) ambiguous = true;
+        const i = (index + rows.length - distance) % rows.length;
+        const previous = rows[i];
+        if (previous.instrument === -1) { gap.push(i); continue; }
+        if (!reliable(previous)) { ambiguous = true; continue; }
+        if (!ambiguous && original[index] !== slot) anchors.push({ index, gap, id: original[index] });
+        if (!ambiguous) return;
+        break;
+      }
+      // A conditional INST might not play on this pass. Leave its entire
+      // inherited run intact rather than assigning a fixed sound to the note.
+      for (const i of gap) blocked.add(i);
+    });
+    return { blocked, anchors };
+  }
+
   // A Euclidean pulse train starts on the downbeat. Positive rotation delays
   // every hit. Short periods repeat across the 16 rows of this phrase.
   function euclid(rows, note, slot, {
@@ -44,6 +78,7 @@
     const intervals = chords[chord].slice();
     if (order === "DOWN") intervals.reverse();
     if (order === "BOUNCE") intervals.push(...intervals.slice(1, -1).reverse());
+    const { blocked, anchors } = protectInheritance(rows, slot, replace);
     const next = structuredClone(rows);
     let cursor = 0;
     const mask = next.map((row, i) => {
@@ -53,6 +88,7 @@
       // even on an explicit rewrite. Conflict rows don't consume an arp note.
       if ((!replace && row.note !== -1) || (row.instrument !== -1 && row.instrument !== slot)
           || row.parameterEvents?.length) return pulse ? "skip" : "keep";
+      if (pulse && blocked.has(i)) return "skip";
       if (!pulse) {
         if (row.note === -1) return "rest";
         row.note = -1;
@@ -63,6 +99,9 @@
       row.instrument = slot;
       return "hit";
     });
+    for (const { index, gap, id } of anchors) {
+      if (gap.some(i => mask[i] === "hit")) next[index].instrument = id;
+    }
     return { next, mask };
   }
   function changeRows(rows, action, index, slot) {
@@ -251,7 +290,7 @@
     const count = mask.filter(x => x === "hit").length;
     const skipped = mask.filter(x => x === "skip").length;
     const rewrite = writeMode.value === "replace";
-    const info = skipped ? `${skipped} OCCUPIED` : rewrite ? "REWRITE NOTES + OFF" : "FREE STEPS ONLY";
+    const info = skipped ? `${skipped} PROTECTED` : rewrite ? "REWRITE NOTES + OFF" : "FREE STEPS ONLY";
     pattern.setAttribute("aria-label", dots.map(dot => dot.title).join(", "));
     find(".pt-submit span").textContent = info;
     action("fill").textContent = `${rewrite ? "SET" : "ADD"} ${count} ${count === 1 ? "HIT" : "HITS"}`;
