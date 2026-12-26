@@ -11,6 +11,14 @@ if (!base) {
 }
 if (!/^[0-9a-f]{40}$/.test(base)) throw Error('invalid immutability base SHA');
 const git = args => execFileSync('git', args, { encoding: 'utf8' });
+const performancePath = 'engines/performance/pins.json';
+if (spawnSync('git', ['cat-file', '-e', `${base}:${performancePath}`]).status === 0) {
+  const old = JSON.parse(git(['show', `${base}:${performancePath}`]));
+  const current = JSON.parse(readFileSync(performancePath, 'utf8'));
+  for (const [identity, digest] of Object.entries(old)) {
+    if (current[identity] !== digest) throw Error('published performance engine changed or removed: ' + identity);
+  }
+}
 const oldLockExists = spawnSync('git', ['cat-file', '-e', `${base}:${lockPath}`]).status === 0;
 if (!oldLockExists) {
   // Distinguish a new release store from an unavailable base revision.

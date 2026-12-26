@@ -216,6 +216,50 @@
       await wait(90);
       assert(project.getState().phrases[0][3].note === -1 && project.getState().phrases[0][2].instrument === 0,
         "pad and key must be independent undo units");
+      const swarm = entries.find(item => item.engineId === "brk-swarm");
+      if (entries.some(item => item.engineId === "brk-bogie")) {
+        stage("PERFORMANCE_PHRASE_" + width);
+        const tools = doc.getElementById("phraseTools");
+        const press = name => tools.querySelector('[data-do="' + name + '"]').click();
+        const choose = (label, value) => {
+          const select = tools.querySelector('select[aria-label="' + label + '"]');
+          select.value = value;
+          select.dispatchEvent(new app.Event("change", { bubbles: true }));
+        };
+        assert(swarm && tools.querySelectorAll("[data-engine]").length >= 10, "incomplete performance catalog");
+        press("add");
+        tools.querySelector('[data-engine="brk-swarm"]').click();
+        for (let i = 0; i < 150 && soundSlot.value !== "2"; i++) await wait(50);
+        assert(project.getState().instrumentPool[2]?.engineRef.resolvedPackageSha256 === swarm.packageSha256,
+          "SWARM quick pick did not resolve its own package");
+        tools.querySelector('[data-mode="keys"]').click();
+        choose("Keyboard scale", "PHRYGIAN");
+        choose("Scale root", "2");
+        press("jam");
+        const original = JSON.stringify(project.getState().phrases[0]);
+        keys.querySelector('[data-pitch-index="2"]').click();
+        await wait(70);
+        assert(keys.querySelectorAll("button:not([hidden])").length === 8
+          && tools.querySelector('[data-do="preview"]').textContent.includes("D#4")
+          && original === JSON.stringify(project.getState().phrases[0]), "scale audition wrote notes or played the wrong degree");
+        press("write");
+        tools.querySelector('[data-mode="tools"]').click();
+        press("euclid");
+        choose("Chord shape", "MIN7");
+        press("fill");
+        await wait(80);
+        const added = project.getState().phrases[0].filter(x => x.instrument === 2 && x.note >= 0);
+        assert(added.length === 3 && added.map(r => r.note).join() === "63,66,70", "EUC overlay or chord order failed");
+        doc.querySelector("#undoButton").click();
+        await wait(80);
+        assert(original === JSON.stringify(project.getState().phrases[0]), "EUC was not one reversible edit");
+        doc.querySelector("#redoButton").click();
+        await wait(80);
+        assert(project.getState().phrases[0][7].instrument === 2, "EUC did not restore the sound on redo");
+        soundSlot.value = "0";
+        soundSlot.dispatchEvent(new app.Event("change", { bubbles: true }));
+        await wait(120);
+      }
       project.setTempo(137, { source: "alpha-browser-user-journey" });
       assert(session.snapshot().dirty === true, "project editing should be marked unsaved");
       doc.querySelector("#playButton").click();
@@ -339,6 +383,11 @@
               "opening a project in a new app instance must establish a clean baseline");
             assert(restoredProject.instrumentPool[1]?.engineRef?.resolvedPackageSha256 === fmEntry.packageSha256,
               "complete restart must restore the second engine independently of the first");
+            if (swarm) {
+              assert(restoredProject.instrumentPool[2]?.engineRef.resolvedPackageSha256 === swarm.packageSha256
+                && restoredProject.phrases[0][7].note === 63 && restoredProject.phrases[0][7].instrument === 2,
+                "restart lost the performance instrument or arpeggio");
+            }
             const packageView = await nextApp.BRKTRKProductionEngineHost.ensurePackageView(restoredProject.instrumentPool[0].engineRef);
             assert(packageView.entry.packageSha256 === entry.packageSha256,
               "restarted application cannot resolve the stored hash-pinned synth");

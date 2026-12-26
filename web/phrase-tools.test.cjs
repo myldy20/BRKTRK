@@ -81,3 +81,48 @@ const saved = structuredClone(model);
 assert.equal(graph.createTrackPhrase(0, 3).reason, "pool-full");
 assert.deepEqual(model, saved);
 console.log("Phrase tools, sparse note entry, field preservation and atomic track creation passed");
+
+const { euclid, keyOffset, scales, chords } = require("./phrase-tools.js");
+const editsOn = r => r.mask.map((mark, i) => mark === "hit" ? i : -1).filter(i => i >= 0);
+const pattern = { period: 16, hits: 4, rotate: 0 };
+const blank = Array.from({length: 16}, step);
+assert.deepEqual(editsOn(euclid(blank, 42, 0, pattern)), [0,4,8,12]);
+for (let period = 1; period <= 16; period++) {
+  for (let hits = 1; hits <= period; hits++) {
+    for (let rotate = 0; rotate < period; rotate++) {
+      const marks = euclid(blank, 60, 0, { hits, period, rotate }).mask;
+      const positions = marks.slice(0,period).flatMap((v,i) => v === "hit" ? [i] : []);
+      assert.equal(positions.length, hits);
+      assert.equal(marks[rotate], "hit");
+      const gaps = positions.map((v,i) => (positions[i+1] ?? positions[0] + period) - v);
+      assert.ok(Math.max(...gaps) - Math.min(...gaps) <= 1);
+      assert.ok(marks.every((m,i) => m === marks[i % period]));
+    }
+  }
+}
+const layered = euclid(snapshot, 56, 255, { ...pattern, hits: 16 });
+assert.deepEqual(layered.next.slice(0,3), snapshot.slice(0,3));
+assert.deepEqual(layered.next[3], { ...snapshot[3], note: 56, instrument: 255 });
+assert.deepEqual(layered.mask.slice(0,3), ["skip","skip","skip"]);
+const rewrite = euclid(snapshot, 60, 255, { ...pattern, replace: true, chord: "MIN7", order: "DOWN" });
+assert.deepEqual(rewrite.next[0], snapshot[0]); // automation
+assert.deepEqual(rewrite.next[2], snapshot[2]); // foreign slot
+assert.deepEqual(rewrite.next[1], { ...snapshot[1], note: -1 }); // explicitly cleared OFF
+assert.deepEqual([4,8,12].map(i => rewrite.next[i].note), [70,67,63]);
+assert.equal(snapshot[1].note, -2);
+assert.throws(() => euclid(blank, 117, 0, { ...pattern, chord: "MIN9" }), /TOO HIGH/);
+assert.throws(() => euclid(blank, 42, 0, { ...pattern, period: 0 }), /INVALID/);
+assert.throws(() => euclid(blank, 42, -1, pattern), /INVALID/);
+assert.equal(Object.keys(chords).length, 17);
+const arp = euclid(blank, 48, 0, { ...pattern, chord: "MIN", order: "BOUNCE", hits: 8 });
+assert.deepEqual(arp.next.filter(r => r.note >= 0).map(r => r.note), [48,51,55,51,48,51,55,51]);
+assert.equal(Object.keys(scales).length, 16);
+assert.equal(keyOffset(1, scales.MINOR, 0), null);
+assert.equal(keyOffset(1, scales.CHROMATIC, 7), 1);
+assert.deepEqual([0,2,4,5,7,9,11,12].map(i => keyOffset(i, scales.PHRYGIAN, 2)), [2,3,5,7,9,10,12,14]);
+for (const scale of Object.values(scales)) {
+  const keys = codes.map((_,i) => keyOffset(i, scale, 5)).filter(i => i !== null);
+  assert.equal(keys.length, scale ? 8 : 13);
+  assert.ok(keys.every((k,i) => !i || keys[i-1] < k));
+}
+console.log("Euclidean spacing, overlays, arpeggios and scale keyboard passed");

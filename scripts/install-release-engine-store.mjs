@@ -5,6 +5,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { gunzipSync } from 'node:zlib';
 import { createRequire } from 'node:module';
+import { buildPerformancePacks } from "./build-performance-engines.mjs";
 
 const require = createRequire(import.meta.url);
 require('../web/engine-package-domain.js');
@@ -64,4 +65,28 @@ for (const release of lock.releases) {
   catalog.entries.push(entry);
   console.log(`Installed locked engine ${key}: ${entry.packageSha256}`);
 }
+
+// These Worklet packages are compiled from the public source tree. Pin the
+// complete tarball just like the separately built native releases above.
+const pins = JSON.parse(readFileSync('engines/performance/pins.json', 'utf8'));
+for (const { entry, path, bytes } of buildPerformancePacks()) {
+  const key = `${entry.moduleId}/${entry.engineId}@${entry.version}:${entry.channel}`;
+  if (seen.has(key) || pins[key] !== entry.packageSha256) throw Error('Unexpected package identity ' + key);
+  seen.add(key);
+  delete pins[key];
+  const parsed = globalThis.BRKTRKEnginePackageTarDomain.parseTar(gunzipSync(bytes));
+  const loaded = await globalThis.BRKTRKEnginePackageLoader.createPackageLoader({
+    readPackage: async () => ({ packageBytes: bytes, manifest: parsed.manifest, files: parsed.files }),
+  }).load(entry);
+  const library = globalThis.BRKTRKEnginePresetDomain.createLibrary(loaded);
+  if (library?.presetCount !== 8 || library.presets.some(p => !p.applicable)) {
+    throw Error('Incomplete performance bank ' + key);
+  }
+  const destination = join('web/engines', path);
+  mkdirSync(dirname(destination), { recursive: true });
+  writeFileSync(destination, bytes);
+  catalog.entries.push(entry);
+  console.log('Installed ' + key);
+}
+if (Object.keys(pins).length) throw Error('Missing performance package');
 writeFileSync(targetCatalog, JSON.stringify(catalog, null, 2) + '\n');

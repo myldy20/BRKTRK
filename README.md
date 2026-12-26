@@ -6,14 +6,17 @@ This public-source candidate corresponds to Web 0.9.0. The original BRKTRK host 
 
 ## Play online
 
-Open [BRKTRK on GitHub Pages](https://myldy20.github.io/BRKTRK/). The browser runs the tracker locally. Its catalog includes BRK DEV POLY, BRK DEV FM, BRK Modal and the BRK Bogie drum engine. Engine packages load on demand and projects retain their exact package hash.
+Open [BRKTRK on GitHub Pages](https://myldy20.github.io/BRKTRK/). The browser runs the tracker locally. Its 10 instruments offer 116 factory presets. The new 808, Swarm, Phase, Vox, Chip and Wire voices join Poly, FM, Modal and Bogie. Engine packages load on demand and projects retain their exact package hash.
+
+[Как пользоваться новыми звуками, ладами и арпеджиатором](docs/PERFORMANCE_RU.md) · [Sources, changes and licenses](engines/performance/ORIGINS.md)
 
 ## First session
 
-1. In **Phrase**, tap **BOGIE** for drums, **MODAL** for a resonator, **POLY** or **FM** for a synth. The first tap creates and auditions the instrument.
-2. Open **KEYS** to enter pitches or **STEPS** to toggle the 16 rows. Use **TOOLS** for per-row velocity, probability, retrigger and cut, or to rotate and transpose a phrase.
-3. Choose an empty track from **T1** and add another instrument with **+**. Press **ALL** then **PLAY** to hear the song. Tap **ALL** again to return to automatic playback scope.
-4. Open **EDIT** to adjust the sound or audition presets. Use **SAVE AS** to keep a portable project file.
+1. In **Phrase**, tap **BOGIE** for drums, **808** for sub bass or **WIRE** for a plucked string. The first tap creates and auditions the instrument.
+2. Use **KEYS → JAM** to try a scale while stopped. **WRITE** enters pitches. **STEPS** toggles the 16 rows. Use **TOOLS** for per-row velocity, probability, retrigger and cut, or to rotate and transpose a phrase.
+3. Try **TOOLS → EUCLID** to distribute hits over a cycle. Pick a chord to arpeggiate the hits. **ADD** preserves existing notes. **REWRITE** replaces notes and offs for the chosen sound and unassigned rows. The resulting notes are editable and one Undo restores the previous phrase.
+4. Choose an empty track from **T1** and add another instrument with **+**. Press **ALL** then **PLAY** to hear the song. Tap **ALL** again to return to automatic playback scope.
+5. Open **EDIT** to adjust the sound or audition presets. Use **SAVE AS** to keep a portable project file.
 
 See the [tracker audit and shortcuts](docs/TRACKER_AUDIT.md) for editing behavior, verification and remaining limitations.
 
@@ -24,7 +27,7 @@ Requirements: Node.js 22+, Python 3, and a current Chromium browser.
     npm run build:store
     npm run serve
 
-To create the compact public artifact after generating the development engine:
+To create the compact public artifact after building the store:
 
     npm run build:web
 
