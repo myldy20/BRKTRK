@@ -35,3 +35,6 @@ tmp/
 
 # Local CMake/Emscripten outputs; never commit generated WASM binaries
 build/
+
+# Built from the same sources as the performance instruments
+web/studio/voices.js

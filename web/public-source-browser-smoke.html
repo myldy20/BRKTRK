@@ -459,6 +459,40 @@
       });
 
 
+      stage("STUDIO_" + width);
+      const databases = await indexedDB.databases();
+      assert(!databases.some(x => x.name==="brktrk-studio-1"), "Run Studio smoke with a clean browser profile");
+      const studio = document.createElement("iframe");
+      studio.width = width;
+      studio.height = frame.height;
+      studio.src = "./studio.html";
+      document.body.append(studio);
+      for (let i=0;i<160 && !studio.contentDocument?.querySelector(".lane");i++) await wait(50);
+      const ui = studio.contentDocument;
+      assert(ui?.querySelector(".lane"), "Studio did not open");
+      assert(ui.documentElement.scrollWidth<=width, "Studio overflows the viewport");
+      const tap = action => {
+        const root = ui.querySelector("dialog[open]") || ui;
+        const button = root.querySelector('[data-do="' + action + '"]');
+        assert(button && !button.disabled, "Missing Studio action " + action);
+        button.click();
+      };
+      // The smoke runner uses a disposable Chrome profile.
+      tap("add");tap("create:fm:0");tap("cell:0:60");
+      assert(ui.querySelector(".cell.hit"), "No note after Studio edit");
+      tap("tab:fx");
+      assert(ui.querySelector("[data-menu=source]"), "Sidechain picker missing");
+      tap("page:tracks");
+      for (let i=0;i<2;i++) {
+        tap("select");tap("all");tap("batch");tap("many:dup");tap("select");
+      }
+      assert(ui.querySelectorAll(".lane").length===16, "Studio track count after batch copies");
+      tap("page:live");tap("play");
+      for (let i=0;i<150 && !ui.querySelector("#progress")?.value;i++) await wait(50);
+      assert(ui.querySelector("#progress")?.value>0, "Studio audio clock did not advance");
+      tap("play");
+      studio.remove();
+
       result.dataset.diagnostics = JSON.stringify({
         viewport: width, engine: entry.moduleId + "/" + entry.engineId,
         version: entry.version, parameters: view.parameters.length, schema: "public-v1",

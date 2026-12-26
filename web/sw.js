@@ -22,6 +22,12 @@ const DEPLOYMENT_PROBE = `./build.json?brktrk-deployment=1&preview=${encodeURICo
 const BASE_ASSETS = [
   "./",
   "./index.html",
+  "./studio.html",
+  "./studio/studio.css",
+  "./studio/model.js",
+  "./studio/audio.js",
+  "./studio/main.js",
+  "./studio/parts.js",
   "./styles.css",
   "./p2.css",
   "./p3.css",

@@ -1,0 +1,513 @@
+// SPDX-License-Identifier: GPL-3.0-only
+'use strict';
+const $=q=>document.querySelector(q), $$=q=>Array.from(document.querySelectorAll(q));
+const {clamp,range,copy,engines,palette,kit}=Studio;
+const modal=$('dialog');
+const icons={
+  tracks:'M3 5h4M10 5h11M3 12h11M17 12h4M3 19h3M9 19h12',
+  live:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+  mix:'M6 3v10M6 16v5M3 13h6v3H3zM17 3v4M17 10v11M14 7h6v3h-6z',
+  play:'M6 4l14 8-14 8z',stop:'M5 5h14v14H5z',speaker:'M3 9h4l5-4v14l-5-4H3zM16 9c2 2 2 4 0 6M19 6q6 6 0 12',
+  mute:'M3 9h4l5-4v14l-5-4H3zM16 9l6 6M16 15l6-6',
+  loop:'M20 10V8a3 3 0 0 0-3-3H5l3-3M5 5l3 3M4 14v2a3 3 0 0 0 3 3h12l-3-3M19 19l-3 3',
+  scenes:'M4 5h1M9 5h11M4 12h1M9 12h11M4 19h1M9 19h11',start:'M5 5v14M19 5L8 12l11 7z',
+  undo:'M9 4L3 10l6 6M4 10h10q7 0 7 8',redo:'M15 4l6 6-6 6M20 10H10q-7 0-7 8',
+  save:'M4 4h13l3 3v13H4zM8 4v6h8V4M8 20v-6h8v6',more:'M5 12h.1m6.9 0h.1m6.9 0h.1',
+  bin:'M4 7h16M9 4h6M6 7l1 14h10l1-14M10 11v6m4-7v7',
+  copy:'M9 8h11v13H9zM15 5V3H4v13h1',
+  plus:'M12 5v14M5 12h14',minus:'M5 12h14',check:'M4 12l5 5L20 6',close:'M5 5l14 14M5 19L19 5',
+  find:'M17 17l5 5M18 10a8 8 0 1 0-16 0a8 8 0 1 0 16 0',menu:'M3 6h18M3 12h18M3 18h18',
+  wave:'M3 9v6m4-9v12m5-16v20m5-16v12m4-8v4',select:'M4 4h16v16H4z',
+  pen:'M4 16L16 4l4 4L8 20H4zM13 7l4 4'
+};
+const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+const ico=(k,n=19)=>`<svg width="${n}" height="${n}" viewBox="0 0 24 24" fill="${['play','stop'].includes(k)?'currentColor':'none'}" stroke="currentColor" stroke-width="${k==='more'?4:1.9}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${icons[k]}"/></svg>`;
+const btn=(cmd,body,cls='',label='',attrs='')=>`<button data-do="${cmd}" class="${cls}" ${label?'aria-label="'+esc(label)+'" title="'+esc(label)+'"':''} ${attrs}>${body}</button>`;
+const ib=(cmd,k,label,cls='')=>btn(cmd,ico(k),'ico '+cls,label);
+const pair=(a,b)=>`<div class="pair">${a}${b}</div>`;
+const pad=x=>String(x).padStart(2,'0');
+const color=t=>palette[t.color];
+const sub=t=>t.engine==='sample'?d.assets[t.asset]?.name:Studio.spec(t.engine)?.presets[t.preset]?.name||engines[t.engine][0];
+const pitch=x=>['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'][x%12]+(Math.floor(x/12)-1);
+let d=Studio.demo(),sid=d.scenes[0].id,tid=d.tracks[0].id,bar=0,page='tracks',panel='part';
+let selecting=false,filter='',chosen=new Set(),solo=new Set(),clipboard=null;
+let undos=[],redos=[],db,revision=0,serial=0,saved=false,dirty=false,noticeId,loadingFile=false,locked=false;
+let playing=false,starting=false,mode='loop',quant='bar',click=false,queued=null,step=-1;
+let ctx,node,fallback,ticket=0,initializing,assetCache=new Map();
+const scene=()=>d.scenes.find(s=>s.id===sid);
+const byId=id=>d.tracks.find(t=>t.id===id);
+const track=()=>byId(tid);
+const audible=t=>solo.size?solo.has(t.id):!t.mute;
+const matching=()=>d.tracks.filter(t=>(t.name+' '+engines[t.engine][0]+' '+sub(t)).toLowerCase().includes(filter.toLowerCase()));
+function say(text){
+  const el=$('#notice');el.textContent=text;el.classList.add('show');clearTimeout(noticeId);
+  noticeId=setTimeout(()=>el.classList.remove('show'),2600)
+}
+function popup(title,body){
+  modal.innerHTML=`<div class="row heading"><h2 id="title">${esc(title)}</h2>${ib('close','close','Закрыть')}</div><section>${body}</section>`;
+  if(!modal.open)modal.showModal();modal.scrollTop=0;
+}
+function confirmAction(title,text,cmd,label){
+  popup(title,`<p>${esc(text)}</p>${btn(cmd,label,'danger')+btn('close','Отмена')}`);
+}
+function snapshot(){
+  // Audio strings are immutable. History keeps references to the same PCM.
+  const {assets,...rest}=d;return {d:{...copy(rest),assets:{...assets}},tid,sid,bar};
+}
+function history(before){
+  undos.push(before);if(undos.length>48)undos.shift();redos=[];
+}
+function undo(forward){
+  const from=forward?redos:undos,to=forward?undos:redos;if(!from.length)return;
+  const state=from.pop();to.push(snapshot());stop();
+  ({d,tid,sid,bar}=state);resetEditor();selecting=false;chosen.clear();filter='';
+  sync(true);save();draw();say(forward?'Правка возвращена':'Правка отменена');
+}
+function change(fn,assets=false){
+  const old=snapshot();
+  try{fn()}catch(error){({d,tid,sid,bar}=old);say(error.message);return}
+  history(old);sync(assets);save();draw();
+}
+function save(){
+  dirty=true;
+  if(!db||locked){saved=false;return}
+  const id=++serial;
+  try{
+    const tx=db.transaction('project','readwrite');
+    const store=tx.objectStore('project'),check=store.get('revision');
+    // IndexedDB serializes read-write transactions across tabs. Check the
+    // revision inside that transaction so a stale tab cannot overwrite edits.
+    const value=snapshot().d;
+    check.onsuccess=()=>{
+      if(locked||(check.result??0)!==revision){locked=true;tx.abort();return}
+      store.put(value,'current');store.put(revision+1,'revision');
+    };
+    tx.oncomplete=()=>{revision++;if(id===serial){saved=true;dirty=false}};
+    tx.onabort=()=>{
+      saved=false;
+      say(locked?'Другая вкладка изменила проект. Скачай свою версию.':'Автосохранение не удалось. Скачай проект.')
+    };
+  }catch{saved=false;say('Скачай проект из меню для сохранения')}
+}
+function openDb(){
+  return new Promise((resolve,reject)=>{
+    const req=indexedDB.open('brktrk-studio-1',1);
+    req.onupgradeneeded=()=>req.result.createObjectStore('project');
+    req.onerror=()=>reject(req.error);
+    req.onsuccess=()=>{
+      db=req.result;
+      const store=db.transaction('project').objectStore('project');
+      const version=store.get('revision'),get=store.get('current');
+      version.onsuccess=()=>{revision=version.result??0};
+      get.onerror=()=>reject(get.error);
+      get.onsuccess=()=>resolve(get.result)
+    }
+  })
+}
+async function boot(){
+  try{
+    const data=await openDb();
+    if(data){
+      if(!Studio.valid(data)){locked=true;say('Неизвестная версия. Автосохранение отключено.')}
+      else d=data
+    }
+    saved=!locked;
+  }catch{say('Память недоступна. Сохраняй проект файлом.')}
+  sid=d.scenes[0].id;tid=d.tracks[0]?.id;draw();
+  if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
+}
+window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
+window.addEventListener('pagehide',()=>stop());
+function download(){
+  const url=URL.createObjectURL(new Blob([JSON.stringify(d)],{type:'application/json'}));
+  const link=document.createElement('a');link.href=url;link.download=d.name.replace(/[^\p{L}\p{N} _-]+/gu,'')+'.brks';
+  document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),45000);
+}
+function replaceProject(next){
+  stop();modal.close();history(snapshot());d=next;sid=d.scenes[0].id;tid=d.tracks[0]?.id;
+  page='tracks';mode='loop';bar=0;solo.clear();filter='';chosen.clear();selecting=false;clipboard=null;
+  sync(true);save();draw();window.scrollTo(0,0)
+}
+$('#projectFile').onchange=async e=>{
+  const input=e.target,f=input.files[0];input.value='';if(!f)return;
+  try{
+    const project=JSON.parse(await f.text());
+    if(!Studio.valid(project))throw Error();
+    replaceProject(project);
+  }catch{say('Нужен проект Studio в формате .brks')}
+};
+function send(m){
+  if(fallback)fallback.command(structuredClone(m));else node?.port?.postMessage(m);
+}
+function sync(assets=false){
+  for(const id of solo)if(!byId(id))solo.delete(id);
+  for(const id of chosen)if(!byId(id))chosen.delete(id);
+  if(!scene())sid=d.scenes[0].id;
+  if(!track())tid=d.tracks[0]?.id;
+  if(page==='edit'&&!track())page='tracks';
+  bar=clamp(bar,0,scene().bars-1);
+  if(!node&&!fallback)return;
+  if(assets){
+    const values=[];
+    for(const [id,o] of Object.entries(d.assets)){
+      const prev=assetCache.get(id);
+      const pcm=prev?.raw===o.data?prev.pcm:Studio.decode(o.data);
+      assetCache.set(id,{raw:o.data,pcm});values.push([id,pcm]);
+    }
+    for(const id of assetCache.keys())if(!Object.hasOwn(d.assets,id))assetCache.delete(id);
+    send({type:'assets',values});
+  }
+  send({type:'load',doc:StudioAudio.prepare(d)});send({type:'solo',ids:[...solo]});
+}
+async function audio(){
+  if(!ctx)ctx=new AudioContext({latencyHint:'interactive'});
+  const resumed=ctx.resume();
+  if(!initializing)initializing=(async()=>{
+    try{
+      await ctx.audioWorklet.addModule('./studio/voices.js');
+      await ctx.audioWorklet.addModule('./studio/audio.js');
+      node=new AudioWorkletNode(ctx,'brktrk-studio',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[2]});
+      node.port.onmessage=e=>clock(e.data);
+      node.onprocessorerror=()=>{stop();say('Ошибка движка. Перезагрузи страницу.')};
+    }catch{
+      fallback=new StudioAudio.Engine(ctx.sampleRate,clock);
+      node=ctx.createScriptProcessor(1024,0,2);
+      node.onaudioprocess=e=>fallback.process(e.outputBuffer.getChannelData(0),e.outputBuffer.getChannelData(1));
+      say('Включён резервный режим звука');
+    }
+    node.connect(ctx.destination);sync(true);
+  })();
+  await Promise.all([resumed,initializing]);
+  if(ctx.state!=='running')throw Error();
+}
+async function hear(id,p,v=107){
+  const t=byId(id);if(!t||playing)return;
+  try{
+    await audio();
+    if(!playing&&byId(id)===t)send({type:'hear',id,note:Studio.note(0,p??t.base,5,v)})
+  }catch{say('Не удалось запустить звук')}
+}
+function stop(){
+  ticket++;playing=starting=false;queued=null;step=-1;send({type:'stop'});dock();paint()
+}
+async function play(id=sid,first=bar){
+  const local=++ticket;starting=true;dock();
+  try{
+    await audio();if(local!==ticket)return;
+    starting=false;
+    if(!d.scenes.some(s=>s.id===id))return;
+    sid=id;bar=first;queued=null;step=-1;
+    send({type:'mode',value:mode});send({type:'quant',value:quant});send({type:'click',value:click});
+    playing=true;send({type:'play',id,bar:first,ticket:local});draw();
+  }catch{starting=playing=false;dock();say('Нет звука. Проверь разрешение браузера и перезагрузи страницу.')}
+}
+function clock(e){
+  if(!playing||e.ticket!==ticket)return;
+  if(!e.playing){playing=false;queued=null;step=-1;bar=0;draw();return}
+  if(!d.scenes.some(s=>s.id===e.scene))return;
+  const refresh=e.scene!==sid||queued!==e.queued;
+  sid=e.scene;step=e.step;queued=e.queued;
+  if(refresh){bar=Math.floor(Math.max(0,step)/32);draw()}
+  else paint()
+}
+function setMode(value){mode=value;send({type:'mode',value})}
+function header(){
+  $('#head').innerHTML=btn('project',`<span class="mark"></span><span><small>BRKTRK STUDIO</small><strong>${esc(d.name)}</strong></span>`,'brand','Проект · '+d.name)+
+    btn('tempo',d.bpm+' <small>BPM</small>','tempo','Темп и свинг')+
+    btn('undo',ico('undo'),'ico','Отменить',undos.length?'':'disabled')+ib('project','menu','Меню проекта');
+}
+function dock(){
+  $('nav').innerHTML=[['tracks','Дорожки'],['mix','Микшер'],['play',''],['scenes','Сцены'],['live','Лайв']].map(([k,name])=>
+    k==='play'?btn('play',starting?'…':ico(playing?'stop':'play',25),'transport',playing?'Стоп':'Играть'):
+    btn('page:'+k,ico(k)+name,'nav '+(page===k||k==='tracks'&&page==='edit'?'lit':''))).join('');
+}
+function sceneStrip(){
+  const s=scene();
+  return `<div class="row strip">
+    ${btn('jump',ico('scenes')+'<b>'+esc(s.name)+'</b>','bare grow','Выбрать сцену')}
+    ${btn('length',s.bars+' т.','soft','Длина сцены')}
+    ${ib('loop','loop',mode==='song'?'Повторить сцену':'Играть по порядку',mode==='song'?'':'lit')}
+    ${ib('start','start','Играть с начала проекта')}
+  </div>`
+}
+function map(t){
+  const s=scene(),c=Studio.read(s,t.id),length=Studio.cycle(s,t.id),total=s.bars*32;
+  const list=c.notes.filter(n=>n[0]<length);
+  let min=127,max=0;
+  for(const n of list){min=Math.min(min,n[1]);max=Math.max(max,n[1])}
+  const summary=new Map();
+  // Compact long arrangements to a pixel envelope rather than adding a DOM
+  // element for every repeated note on every track.
+  const passes=Math.min(Math.ceil(total/length),320);
+  for(let j=0;j<passes;j++)for(const n of list){
+    const at=n[0]+Math.floor(j*Math.ceil(total/length)/passes)*length;if(at>=total)break;
+    const x=Math.floor(at/total*320),y=max===min?15:28-Math.round((n[1]-min)*24/(max-min));
+    summary.set(x*40+y,`M${x} ${y}h${Math.max(2,Math.min(length-n[0],n[2])*320/total-1).toFixed(1)}`);
+  }
+  return `<svg viewBox="0 0 320 34" preserveAspectRatio="none" aria-hidden="true"><path d="${[...summary.values()].join(' ')}" stroke="currentColor" stroke-width="3.5" fill="none"/></svg>`
+}
+function lane(t){
+  const c=Studio.read(scene(),t.id),isSelected=chosen.has(t.id);
+  return `<div class="lane ${audible(t)?'':'off'} ${isSelected?'selected':''}" style="--c:${color(t)}" data-track="${t.id}">
+  ${btn((selecting?'mark:':'edit:')+t.id,`<span class="identity"><b>${esc(t.name)}</b><small>${esc(sub(t))}${c.length?' · '+c.length/2+' ш.':''}</small></span>
+    <span class="pattern" style="--bars:${Math.min(scene().bars,8)}">${map(t)}</span>`,'laneOpen',(selecting?'Выбрать ':'Редактировать ')+t.name)}
+  ${selecting?ib('mark:'+t.id,isSelected?'check':'select','Выбрать · '+t.name,isSelected?'lit':''):
+    ib('mute:'+t.id,audible(t)?'speaker':'mute',(audible(t)?'Выключить ':'Включить ')+t.name)}
+  </div>`
+}
+function drawList(){
+  const list=matching();
+  $('#lanes').innerHTML=(list.length?list.map(page==='mix'?mixerRow:lane).join(''):
+    filter?'<p class="empty">Совпадений нет</p>':'<div class="empty">'+ico('tracks',36)+'<h2>Первая партия</h2><p>Выбери инструмент и поставь ноты на сетке.</p>'+btn('add','Создать дорожку','primary')+'</div>')+
+    (list.length&&page==='tracks'?'<div class="rail"><i id="needle"></i></div>':'');
+  paint();
+}
+function toolbar(){
+  return `<div class="trackTools"><div class="row tools">
+    ${btn('add',ico('plus')+'Дорожка','primary','Добавить дорожку')}
+    <span class="count" aria-label="Число дорожек">${d.tracks.length}</span>
+    ${ib('filter','find','Поиск',filter?'lit':'')}
+    ${btn('select',selecting?'Готово':'Выбрать',selecting?'on':'soft')}
+  </div>
+  <div id="search" ${filter?'':'hidden'}><input placeholder="Название или инструмент" aria-label="Поиск дорожек" value="${esc(filter)}" id="filter"></div>
+  ${selecting?`<div class="row group">${btn('all','Все видимые','soft')+btn('batch','Действия · '+chosen.size,'on','',''+(chosen.size?'':'disabled'))}</div>`:''}</div>`
+}
+function arrange(){
+  return `<section class="surface">${sceneStrip()+toolbar()}<div id="lanes"></div>
+    ${d.tracks.length?'<p class="hint">Нажми на дорожку, чтобы открыть партию, звук и эффекты.</p>':''}</section>`
+}
+function mixView(){
+  return `<section class="surface"><div class="row"><h2>Микшер</h2>${btn('clearSolo','Сбросить соло','soft')}</div>${toolbar()}<div id="lanes"></div></section>`
+}
+function mixerRow(t){
+  return `<div data-track="${t.id}" class="mixerRow ${chosen.has(t.id)?'selected':''}" style="--c:${color(t)}">
+    <div class="row">${btn((selecting?'mark:':'edit:')+t.id,esc(t.name),'bare grow')}
+    ${btn('fx:'+t.id,'FX','soft')+btn('solo:'+t.id,'S','ico '+(solo.has(t.id)?'on':''),'Соло '+t.name)+
+      ib('mute:'+t.id,t.mute?'mute':'speaker','Звук '+t.name,t.mute?'danger':'')}</div>
+    ${slider('gain',t.gain,0,125,'Уровень',t.id)}</div>`
+}
+function sceneView(live){
+  const current=scene(),i=d.scenes.indexOf(current);
+  return `<section class="surface"><div class="row top">
+    <h2>${live?'Лайв':'Порядок сцен'}</h2>
+    ${live?btn('loop',mode==='loop'?'Повтор сцены':'По порядку','on'):btn('newScene',ico('plus')+'Сцена','primary','Создать сцену')}
+    </div>
+    ${live?`<div class="stage">
+      <div class="row"><b>${esc(current.name)}</b><small id="position"></small></div>
+      <progress id="progress" max="${current.bars*32}" value="0"></progress>
+      <div class="row queue">${queued?'<b>Далее · '+esc(d.scenes.find(s=>s.id===queued)?.name)+'</b>'+btn('cancel','Отмена','soft'):
+        '<span>Смена сцены</span>'+btn('quant',quant==='bar'?'В такт':'В конце','soft')}</div>
+    </div>`:btn('start',ico('play')+'Играть с начала','full')}
+    <div class="${live?'pads':'order'}">
+    ${d.scenes.map((s,j)=>{
+      const card=`<span><b>${esc(s.name)}</b><small>${pad(j+1)} · ${s.bars} т.${s.id===queued?' · ждёт':i===j&&playing?' · играет':''}</small></span>`;
+      if(live)return btn('launch:'+s.id,card,'pad '+(j===i?'current ':'')+(s.id===queued?'pending':''),'','style="--c:'+palette[(j+1)%palette.length]+'"');
+      return `<div class="row scene ${j===i?'here':''}">${btn('go:'+s.id,card,'bare grow')+ib('playScene:'+s.id,'play','Играть '+s.name)+ib('copyScene:'+s.id,'copy','Копия '+s.name)+ib('menuScene:'+s.id,'more','Изменить '+s.name)}</div>`
+    }).join('')}</div></section>`
+}
+function shortcuts(){
+  const s=scene();
+  return `<section class="surface aside"><div class="row"><h3>${esc(s.name)}</h3>${ib('menuScene:'+s.id,'more','Правка сцены')}</div>
+   ${pair(btn('copyScene:'+sid,'Копия сцены'),btn('newScene','Новая сцена'))}
+   ${pair(btn('tempo','Темп и свинг'),btn('click','Метроном',click?'on':''))}
+   <p class="hint">${page==='live'?'Касание ставит переход в очередь. Второе касание отменяет его.':'Сцена объединяет партии всех дорожек. Копия редактируется независимо.'}</p></section>`
+}
+function paint(){
+  const p=Math.max(0,step);
+  if($('#needle'))$('#needle').style.left=(playing?p/(scene().bars*32)*100:0)+'%';
+  if($('#position')){
+    $('#position').textContent=playing?'Такт '+(Math.floor(p/32)+1)+' / '+scene().bars:'Остановлено';
+    $('#progress').value=playing?p:0
+  }
+  if(page==='edit'&&panel==='part')paintPart();
+}
+function draw(){
+  header();dock();
+  $('#work').innerHTML=page==='tracks'?arrange():page==='mix'?mixView():page==='edit'?editor():sceneView(page==='live');
+  $('#side').innerHTML=page==='edit'?editorTools():shortcuts();
+  if($('#lanes'))drawList();
+  const grid=$('#gridScroll');
+  if(grid){
+    if(gridTop===null){
+      const key=grid.querySelector('[data-do="key:'+(selectedNote()?.[1]??track().base)+'"]');
+      gridTop=key?Math.max(0,key.getBoundingClientRect().top-grid.getBoundingClientRect().top-grid.clientHeight*.45):0;
+    }
+    grid.scrollTop=gridTop;
+  }
+  paint();
+}
+
+function showProject(){
+  popup(d.name,btn('rename:project',ico('pen')+'Название проекта')+
+    pair(btn('undo',ico('undo')+'Отменить','','',undos.length?'':'disabled'),btn('redo',ico('redo')+'Вернуть','','',redos.length?'':'disabled'))+
+    btn('save',ico('save')+'Скачать .brks','primary')+
+    pair(btn('open','Открыть файл'),btn('blank','Новый проект'))+
+    btn('example','Открыть демо')+
+    `<p class="hint">${locked?'Автосохранение отключено':saved?'Проект сохраняется в этом браузере.':'Скачай файл, чтобы сохранить проект.'} Семплы входят в файл проекта. Для классического формата открой трекер.</p>
+    <a href="./index.html">Классический BRKTRK</a>
+    <a href="https://github.com/myldy20/BRKTRK" target="_blank" rel="noopener">Исходный код · GPL-3.0</a>`)
+}
+function jump(){
+  popup('Сцены',d.scenes.map(s=>btn('go:'+s.id,esc(s.name)+' · '+s.bars+' т.',s.id===sid?'on':'')).join('')+btn('newScene','Создать сцену','primary'))
+}
+function go(id){
+  const run=playing||starting;if(run)stop();
+  sid=id;bar=0;page='tracks';selecting=false;filter='';chosen.clear();modal.close();draw();
+  if(run)play(id,0);
+  window.scrollTo(0,0)
+}
+function rename(type,id){
+  const obj=type==='project'?d:type==='scene'?d.scenes.find(s=>s.id===id):byId(id);
+  popup('Название',`<form id="rename"><input aria-label="Название" maxlength="32" required value="${esc(obj.name)}">
+    <button class="primary" type="submit">Сохранить</button></form>`);
+  const input=$('#rename input');input.focus();input.select();
+  $('#rename').onsubmit=e=>{
+    e.preventDefault();const name=input.value.trim();if(!name)return;
+    modal.close();change(()=>{obj.name=name});
+  }
+}
+function showLength(){
+  popup('Длина сцены',`<form id="length"><input type="number" aria-label="Такты" inputmode="numeric" min="1" max="64" required value="${scene().bars}">
+    <button class="primary">Применить</button></form>
+    <p class="hint">От 1 до 64 тактов. Укороченная часть сохраняется. Увеличь длину, чтобы вернуть её.</p>`);
+  $('#length').onsubmit=e=>{
+    e.preventDefault();const len=+$('#length input').value;
+    modal.close();stop();change(()=>Studio.changeBars(scene(),len));resetEditor();draw();
+  }
+}
+function sceneMenu(id){
+  const s=d.scenes.find(s=>s.id===id),i=d.scenes.indexOf(s);
+  popup(s.name,btn('rename:scene:'+id,'Переименовать')+pair(btn('earlier:'+id,'Выше','','',i?'':'disabled'),btn('later:'+id,'Ниже','','',i<d.scenes.length-1?'':'disabled'))+
+    btn('copyScene:'+id,'Дублировать')+btn('deleteScene:'+id,'Удалить сцену','danger','',d.scenes.length>1?'':'disabled'));
+}
+function batch(){
+  popup('Выбрано дорожек · '+chosen.size,
+    pair(btn('many:dup','Дублировать'),btn('many:solo','Соло группы'))+
+    pair(btn('many:up','Поднять'),btn('many:down','Опустить'))+
+    pair(btn('many:mute','Выключить'),btn('many:unmute','Включить'))+
+    pair(btn('many:quiet','Тише −10'),btn('many:loud','Громче +10'))+
+    pair(btn('many:lower','Тон −1'),btn('many:raise','Тон +1'))+
+    '<p class="hint">Высота меняется во всех сценах. Ударные останутся как есть.</p>'+
+    btn('deleteMany','Удалить выбранные','danger'))
+}
+function many(cmd,ids){
+  modal.close();
+  if(cmd==='solo'){
+    solo=new Set(ids);send({type:'solo',ids:[...solo]});draw();return;
+  }
+  change(()=>{
+    if(cmd==='dup'){
+      const next=Studio.duplicate(d,ids);filter='';
+      if(selecting)chosen=new Set(next);
+      else {tid=next[0];resetEditor()}
+    }else if(cmd==='delete'){
+      Studio.remove(d,ids);chosen.clear();selecting=false;
+      if(ids.has(tid)){page='tracks';tid=d.tracks[0]?.id;filter=''}
+    }else if(cmd==='up'||cmd==='down')Studio.move(d.tracks,ids,cmd==='up'?-1:1);
+    else for(const t of d.tracks)if(ids.has(t.id)){
+      if(cmd==='mute'||cmd==='unmute'){solo.clear();t.mute=cmd==='mute'}
+      if(cmd==='loud'||cmd==='quiet')t.gain=clamp(t.gain+(cmd==='quiet'?-10:10),0,125);
+      if((cmd==='lower'||cmd==='raise')&&t.engine!=='kit'){
+        for(const s of d.scenes)for(const n of Studio.read(s,t.id).notes){
+          const next=n[1]+(cmd==='lower'?-1:1);
+          if(next<0||next>127)throw Error('За пределами MIDI. Высота сохранена.');
+          n[1]=next
+        }
+      }
+    }
+  },cmd==='delete');
+}
+function showTempo(){
+  popup('Темп и свинг',slider('bpm',d.bpm,50,240,'BPM','project')+slider('swing',d.swing,0,45,'Свинг, %','project')+
+    btn('click','Метроном',click?'on':'')+'<p class="hint">Свинг задерживает каждую вторую шестнадцатую. Для отдельной партии его можно задать в редакторе.</p>')
+}
+function navigate(value){
+  if(mode==='bar')setMode('loop');
+  if(value==='live'&&page!=='live')setMode('loop');
+  if(page==='live'&&value!=='live')send({type:'cue',id:null});
+  const back=page==='edit'&&(value==='tracks'||value==='mix');
+  if(!back||!matching().includes(track()))filter='';
+  page=value;selecting=false;chosen.clear();bar=0;modal.close();draw();window.scrollTo(0,0);
+  if(back){
+    const row=document.querySelector('[data-track="'+tid+'"]');
+    if(row&&row.getBoundingClientRect().bottom>innerHeight-92)row.scrollIntoView({block:'center'})
+  }
+}
+function action(cmd,id,arg,el,e){
+  const ids=new Set([tid]);
+  switch(cmd){
+    case 'project':showProject();break;
+    case 'close':modal.close();break;
+    case 'save':download();break;
+    case 'open':$('#projectFile').click();break;
+    case 'example':case 'blank':
+      confirmAction(cmd==='blank'?'Новый проект':'Открыть демо','Текущий проект заменится. Его можно скачать из меню или вернуть кнопкой отмены.','replace:'+cmd,'Продолжить');break;
+    case 'replace':replaceProject(id==='blank'?Studio.project():Studio.demo());break;
+    case 'undo':case 'redo':modal.close();undo(cmd==='redo');break;
+    case 'page':navigate(id);break;
+    case 'play':if(starting||playing)stop();else play(sid,page==='edit'?bar:0);break;
+    case 'start':stop();setMode('song');bar=0;play(d.scenes[0].id,0);break;
+    case 'loop':setMode(mode==='song'?'loop':'song');draw();break;
+    case 'quant':quant=quant==='bar'?'end':'bar';send({type:'quant',value:quant});draw();break;
+    case 'launch':if(!playing)play(id,0);else send({type:'cue',id:queued===id?null:id});break;
+    case 'cancel':send({type:'cue',id:null});break;
+    case 'playScene':stop();setMode('loop');play(id,0);break;
+    case 'tempo':showTempo();break;
+    case 'click':click=!click;send({type:'click',value:click});if(modal.open)showTempo();draw();break;
+    case 'jump':jump();break;
+    case 'go':go(id);break;
+    case 'length':showLength();break;
+    case 'rename':rename(id,arg);break;
+    case 'menuScene':sceneMenu(id);break;
+    case 'newScene':case 'copyScene':
+      stop();modal.close();change(()=>{
+        const src=d.scenes.find(s=>s.id===id);
+        sid=Studio.addScene(d,src).id;bar=0;
+      });
+      if(page!=='scenes')navigate('tracks');
+      say(cmd==='newScene'?'Новая сцена · те же инструменты':'Независимая копия сцены');break;
+    case 'earlier':case 'later':modal.close();change(()=>Studio.move(d.scenes,new Set([id]),cmd==='earlier'?-1:1));break;
+    case 'deleteScene':confirmAction('Удалить сцену?','Дорожки и партии в остальных сценах сохранятся.','dropScene:'+id,'Удалить');break;
+    case 'dropScene':if(d.scenes.length>1){
+      stop();modal.close();change(()=>{d.scenes=d.scenes.filter(s=>s.id!==id);bar=0})
+    }break;
+    case 'add':chooseEngine(false);break;
+    case 'filter':{
+      const el=$('#search');el.hidden=!el.hidden;
+      if(!el.hidden)$('#filter').focus();else{filter='';draw()}
+      break
+    }
+    case 'select':chosen.clear();selecting=!selecting;draw();break;
+    case 'mark':if(chosen.has(id))chosen.delete(id);else chosen.add(id);draw();break;
+    case 'all':for(const t of matching())chosen.add(t.id);draw();break;
+    case 'batch':batch();break;
+    case 'many':many(id,new Set(chosen));break;
+    case 'one':many(id,ids);if(id==='dup')say('Создана копия дорожки');break;
+    case 'deleteMany':case 'deleteOne':{
+      const size=cmd==='deleteOne'?1:chosen.size;
+      confirmAction('Удалить дорожки · '+size+'?','Их партии исчезнут во всех сценах. Действие можно отменить.',
+        cmd==='deleteOne'?'one:delete':'many:delete','Удалить');break
+    }
+    case 'mute':change(()=>{const t=byId(id);const on=audible(t);solo.clear();t.mute=on});break;
+    case 'solo':if(solo.has(id))solo.delete(id);else solo.add(id);send({type:'solo',ids:[...solo]});draw();break;
+    case 'clearSolo':solo.clear();send({type:'solo',ids:[]});draw();break;
+    case 'edit':case 'fx':{
+      const pattern=el.querySelector('.pattern')?.getBoundingClientRect();
+      const at=pattern&&e.clientX>=pattern.left&&e.clientX<pattern.right?
+        Math.floor((e.clientX-pattern.left)*scene().bars/pattern.width):Math.floor(Math.max(0,step)/32);
+      enter(id,at,cmd==='fx'?'fx':'part');break
+    }
+    default:editAction(cmd,id,arg)
+  }
+}
+document.addEventListener('click',e=>{
+  const el=e.target.closest('button[data-do]');if(!el||el.disabled||loadingFile)return;
+  if($('#gridScroll'))gridTop=$('#gridScroll').scrollTop;
+  const [cmd,id,arg]=el.dataset.do.split(':');action(cmd,id,arg,el,e);
+});
+document.addEventListener('keydown',e=>{
+  if(e.repeat||modal.open||e.target.matches('input,select,button'))return;
+  if(e.code==='Space'){e.preventDefault();action('play')}
+  if((e.ctrlKey||e.metaKey)&&e.key==='z'){e.preventDefault();undo(e.shiftKey)}
+  if(e.key==='Escape'&&page==='edit')navigate('tracks');
+});

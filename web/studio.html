@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#10141b">
+  <title>BRKTRK Studio</title>
+  <link rel="icon" type="image/svg+xml" href="./icon.svg">
+  <link rel="stylesheet" href="./studio/studio.css">
+</head>
+<body>
+  <header><div class="frame row" id="head"></div></header>
+  <main class="frame"><div id="work"></div><aside id="side"></aside></main>
+  <footer><nav class="frame" aria-label="Режимы"></nav></footer>
+  <dialog aria-labelledby="title"></dialog>
+  <div role="status" id="notice"></div>
+  <input hidden type="file" accept="application/json,.json,.brks" id="projectFile">
+  <input hidden type="file" accept="audio/*,.wav,.mp3,.flac,.m4a" id="soundFile">
+  <noscript>Для запуска студии включи JavaScript.</noscript>
+  <script src="./studio/voices.js"></script>
+  <script src="./studio/model.js"></script>
+  <script src="./studio/audio.js"></script>
+  <script src="./studio/main.js"></script>
+  <script src="./studio/parts.js"></script>
+</body>
+</html>
