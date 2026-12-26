@@ -100,12 +100,16 @@ for (let period = 1; period <= 16; period++) {
     }
   }
 }
-const layered = euclid(snapshot, 56, 255, { ...pattern, hits: 16 });
-assert.deepEqual(layered.next.slice(0,3), snapshot.slice(0,3));
+const explicit = structuredClone(snapshot);
+explicit[0].instrument = 0;
+explicit[0].condition = { probability: 100, every: 1, offset: 0 };
+explicit[1].instrument = 0;
+const layered = euclid(explicit, 56, 255, { ...pattern, hits: 16 });
+assert.deepEqual(layered.next.slice(0,3), explicit.slice(0,3));
 assert.deepEqual(layered.next[3], { ...snapshot[3], note: 56, instrument: 255 });
 assert.deepEqual(layered.mask.slice(0,3), ["skip","skip","skip"]);
-const rewrite = euclid(snapshot, 60, 255, { ...pattern, replace: true, chord: "MIN7", order: "DOWN" });
-assert.deepEqual(rewrite.next[0], snapshot[0]); // automation
+const rewrite = euclid([explicit[0], ...snapshot.slice(1)], 60, 255, { ...pattern, replace: true, chord: "MIN7", order: "DOWN" });
+assert.deepEqual(rewrite.next[0], explicit[0]); // automation
 assert.deepEqual(rewrite.next[2], snapshot[2]); // foreign slot
 assert.deepEqual(rewrite.next[1], { ...snapshot[1], note: -1 }); // explicitly cleared OFF
 assert.deepEqual([4,8,12].map(i => rewrite.next[i].note), [70,67,63]);
@@ -126,3 +130,47 @@ for (const scale of Object.values(scales)) {
   assert.ok(keys.every((k,i) => !i || keys[i-1] < k));
 }
 console.log("Euclidean spacing, overlays, arpeggios and scale keyboard passed");
+
+// Use the actual playback resolver, including conditional instrument changes.
+// Inserting slot 0 before an inherited slot 1 must not change the old note.
+const compiler = require("./event-plan-compiler.js");
+const sounding = (rows, pass) => compiler.compileContexts({
+  model: { phrases: { 0: rows } }, contexts: compiler.phraseContexts({ phraseId: 0 }),
+  occurrenceIndex: pass, conditionSeed: 319,
+});
+const oneHit = { period: 16, hits: 1, rotate: 4 };
+const inherited = Array.from({ length: 16 }, () => ({ ...step(), condition: undefined }));
+inherited[0].instrument = 1;
+inherited[5].note = 62;
+inherited[6].note = -2;
+const result = euclid(inherited, 55, 0, oneHit);
+assert.equal(result.next[4].instrument, 0);
+assert.equal(result.next[5].instrument, 1);
+assert.equal(inherited[5].instrument, -1);
+assert.equal(sounding(result.next, 1)[5].instrumentId, sounding(inherited, 1)[5].instrumentId);
+assert.equal(sounding(result.next, 1)[6].instrumentId, 1);
+assert.deepEqual(euclid(inherited, 55, 1, oneHit).next[5], inherited[5]);
+assert.deepEqual(euclid(inherited, 55, 0, { ...oneHit, rotate: 8 }).next[5], inherited[5]);
+
+const crossing = structuredClone(inherited);
+crossing[0].instrument = -1;
+crossing[10].instrument = 2;
+const loop = euclid(crossing, 55, 0, { ...oneHit, rotate: 14 });
+assert.equal(loop.mask[14], "skip");
+assert.deepEqual(loop.next, crossing);
+assert.equal(sounding(loop.next, 1)[5].instrumentId, 2);
+const silent = structuredClone(crossing);
+silent[10].instrument = -1;
+assert.deepEqual(euclid(silent, 55, 0, oneHit).next, silent);
+
+const conditional = structuredClone(inherited);
+conditional[3].instrument = 2;
+conditional[3].condition = { every: 2, offset: 1 };
+const guarded = euclid(conditional, 55, 0, { ...oneHit, hits: 16, chord: "MIN" });
+assert.equal(guarded.mask[4], "skip");
+assert.equal(guarded.next[7].note, 55);
+for (const pass of [1,2,3,4]) {
+  assert.deepEqual(sounding(guarded.next, pass).slice(5,7), sounding(conditional, pass).slice(5,7));
+}
+assert.deepEqual(euclid(snapshot, 55, 0, oneHit).next, snapshot);
+console.log("EUC preserves inherited notes and OFF through slot changes, conditions and loop wrap");
