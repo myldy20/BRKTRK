@@ -8,10 +8,30 @@ globalThis.StudioAudio = (() => {
     return {bpm:d.bpm,swing:d.swing,tracks:d.tracks,scenes:d.scenes.map(s=>({
       id:s.id,bars:s.bars,clips:Object.entries(s.clips).filter(([,c])=>c.notes.length).map(([id,c])=>{
         const steps={};
-        for(const n of c.notes)(steps[n[0]]??=[]).push(n);
-        return {id,steps,length:c.length||s.bars*32};
+        const length=c.length||s.bars*32;
+        for(const n of c.notes){
+          if(n[0]>=length||n[0]>=s.bars*32)continue;
+          // Schedule early hits from the preceding tick. A scene can be
+          // launched independently so its first downbeat starts at zero.
+          const offset=n[6]||0,early=offset<0&&n[0]>0;
+          const at=n[0]-(early?1:0);
+          (steps[at]??=[]).push({n,delay:Math.max(0,offset/60+(early?1:0)),early});
+        }
+        return {id,steps,length};
       })
     }))};
+  }
+  // Capture what was played, including live scene changes and the wet mix.
+  // Emit small interleaved blocks instead of recording a second audio stream.
+  function wav(blocks,rate){
+    const dataBytes=blocks.reduce((sum,b)=>sum+b.byteLength,0);
+    const header=new DataView(new ArrayBuffer(44));
+    function tag(i,s){for(let k=0;k<4;k++)header.setUint8(i+k,s.charCodeAt(k))}
+    const word=(i,n)=>header.setUint16(i,n,true),long=(i,n)=>header.setUint32(i,n,true);
+    tag(0,'RIFF');long(4,36+dataBytes);tag(8,'WAVE');tag(12,'fmt ');long(16,16);
+    word(20,1);word(22,2);long(24,rate);long(28,rate*4);word(32,4);word(34,16);
+    tag(36,'data');long(40,dataBytes);
+    return new Blob([header,...blocks],{type:'audio/wav'});
   }
   class Channel {
     constructor(t,sr){
@@ -91,10 +111,13 @@ globalThis.StudioAudio = (() => {
         case 'mode':this.mode=m.value;break;
         case 'quant':this.quant=m.value;break;
         case 'click':this.click=m.value;break;
+        case 'record':
+          if(m.value&&this.playing)this.record();else this.flush(true);
+          return;
         case 'play':
           this.ticket=m.ticket;this.stop();this.scene=this.doc.scenes.find(s=>s.id===m.id)||this.doc.scenes[0];
           this.first=Math.min(this.scene.bars-1,m.bar||0)*32;this.step=this.first-1;
-          this.playing=true;this.next=this.frames;break;
+          this.playing=true;this.next=this.frames;if(m.record)this.record();break;
         case 'stop':this.stop();break;
         case 'cue':this.queued=m.id||null;break;
         case 'hear':{
@@ -106,7 +129,18 @@ globalThis.StudioAudio = (() => {
       }
       this.status()
     }
+    record(){
+      if(this.block)return;
+      this.block=new DataView(new ArrayBuffer(32768));this.at=0;this.written=0;
+    }
+    flush(done){
+      if(!this.block)return;
+      const bytes=this.at===this.block.byteLength?this.block.buffer:this.block.buffer.slice(0,this.at);
+      this.block=done?null:new DataView(new ArrayBuffer(32768));this.at=0;
+      this.notify({type:'pcm',bytes,done,rate:this.rate,frames:this.written});
+    }
     stop(){
+      this.flush(true);
       this.playing=false;this.step=-1;this.queued=null;this.pending.length=0;
       for(const v of this.sounding)v.fade=Math.min(v.fade,this.rate*.006);
       this.echo.fill(0);this.roomL.fill(0);this.roomR.fill(0);this.metro=0;
@@ -138,14 +172,16 @@ globalThis.StudioAudio = (() => {
         const notes=clip.steps[pos%clip.length];if(!notes)continue;
         const c=this.channels.get(clip.id);if(!c)continue;
         const amount=(c.t.swing<0?doc.swing:c.t.swing)*.01;
-        const swing=(pos&2)?span*2*amount:0;
-        for(const n of notes){
+        for(const {n,delay:substep,early} of notes){
+          if(early&&pos+1>=this.scene.bars*32)continue;
+          const swing=((pos+(early?1:0))&2)?span*2*amount:0;
           if(n[4]!==100&&Math.random()*100>=n[4])continue;
-          const repeat=n[5],len=n[2]*span/repeat;
+          const repeat=n[5],len=(n[7]?n[7]/60:n[2])*span/repeat;
           for(let j=0;j<repeat;j++){
-            const delay=swing+len*j;
-            if(!delay)this.hit(c,n,len*.93,false);
-            else this.pending.push({at:this.frames+Math.round(delay),c,n,len:len*.93});
+            const delay=substep*span+swing+len*j;
+            const gate=n[7]?len:len*.93;
+            if(!delay)this.hit(c,n,gate,false);
+            else this.pending.push({at:this.frames+Math.round(delay),c,n,len:gate});
           }
         }
       }
@@ -158,7 +194,7 @@ globalThis.StudioAudio = (() => {
     }
     hit(c,n,gate,hear){
       const t=c.t,pitch=n[1],p=t.params;
-      if(!hear&&(t.engine!=='kit'||pitch===36))c.last=this.frames;
+      if(!hear&&(t.engine!=='kit'||pitch===36||pitch===35))c.last=this.frames;
       if(!hear&&!c.level)return;
       if(this.sounding.length>=maxVoices){
         let oldest=0;for(let i=1;i<this.sounding.length;i++)if(this.sounding[i].age>this.sounding[oldest].age)oldest=i;
@@ -174,10 +210,10 @@ globalThis.StudioAudio = (() => {
         v.inc=(p.reverse>.5?-1:1)*24000/this.rate*2**((pitch-60+(p.tune-.5)*48)/12);
         if(p.gate<.5)v.gate=Infinity;
       }else if(t.engine==='kit'){
-        if(pitch===42)for(const other of this.sounding)if(other.c===c&&other.pitch===46)other.fade=this.rate*.006;
-        const tail=({36:.10,38:.079,39:.054,42:.024,46:.155,45:.105,48:.105,49:.31,51:.19})[pitch]||.065;
+        if(pitch===42||pitch===44)for(const other of this.sounding)if(other.c===c&&other.pitch===46)other.fade=this.rate*.006;
+        const tail=({35:.13,36:.10,37:.033,38:.079,39:.054,40:.08,42:.024,44:.026,46:.155,43:.13,45:.105,48:.105,49:.31,51:.19,53:.16,57:.28})[pitch]||.065;
         v.drop=Math.exp(-1/(tail*(.35+1.5*p.tail)*this.rate));
-        v.step=pi2*(({36:51,38:185,39:260,45:106,48:145})[pitch]||3725)*2**(p.tone-.5)/this.rate;
+        v.step=pi2*(({35:46,36:51,37:620,38:185,39:260,40:212,41:78,43:91,45:106,47:124,48:145,50:166,53:2021})[pitch]||3725)*2**(p.tone-.5)/this.rate;
         v.snap=1;v.fall=Math.exp(-1/(.013*this.rate));
       }else{
         v.step=pi2*440*2**((pitch-69)/12)/this.rate;
@@ -208,13 +244,13 @@ globalThis.StudioAudio = (() => {
         const s=Math.sin(v.ph),sharp=v.snap*p.snap;
         let x;
         switch(v.pitch){
-          case 36:x=.89*s+sharp*noise*.29;break;
-          case 38:x=s*.42+.7*(noise-v.prev*.38);break;
+          case 35:case 36:x=.89*s+sharp*noise*.29;break;
+          case 37:case 38:case 40:x=s*.42+.7*(noise-v.prev*.38);break;
           case 39:x=noise*(.38+.29*Math.sin(v.age*540/this.rate));break;
-          case 45:case 48:x=s*.72+sharp*noise*.5;break;
+          case 41:case 43:case 45:case 47:case 48:case 50:x=s*.72+sharp*noise*.5;break;
           default:x=.31*(noise-v.prev)+.085*s;
         }
-        v.ph+=v.step*(1+sharp*(v.pitch===36?4.8:.43));v.snap*=v.fall;v.prev=noise;v.amp*=v.drop;
+        v.ph+=v.step*(1+sharp*(v.pitch===36||v.pitch===35?4.8:.43));v.snap*=v.fall;v.prev=noise;v.amp*=v.drop;
         l=r=x*v.amp*v.vel;
       }else{
         if(v.age>=v.gate)v.amp*=v.drop;
@@ -272,16 +308,23 @@ globalThis.StudioAudio = (() => {
           l+=click;r+=click;this.metro--;
         }
         left[i]=l/(1+Math.abs(l));right[i]=r/(1+Math.abs(r));
+        if(this.block){
+          this.block.setInt16(this.at,Math.round(left[i]*32767),true);
+          this.block.setInt16(this.at+2,Math.round(right[i]*32767),true);
+          this.at+=4;this.written++;
+          const full=this.written>=this.rate*300;
+          if(full||this.at===this.block.byteLength)this.flush(full);
+        }
         this.meter=Math.max(this.meter,Math.abs(left[i]),Math.abs(right[i]));
       }
     }
   }
-  return {Engine,prepare,maxVoices};
+  return {Engine,prepare,maxVoices,wav};
 })();
 if(typeof AudioWorkletProcessor!=='undefined'){
   registerProcessor('brktrk-studio',class extends AudioWorkletProcessor{
     constructor(){
-      super();this.core=new StudioAudio.Engine(sampleRate,e=>this.port.postMessage(e));
+      super();this.core=new StudioAudio.Engine(sampleRate,e=>e.bytes?this.port.postMessage(e,[e.bytes]):this.port.postMessage(e));
       this.port.onmessage=e=>this.core.command(e.data);
     }
     process(_,outs){this.core.process(outs[0][0],outs[0][1]);return true}

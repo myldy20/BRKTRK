@@ -14,7 +14,8 @@ globalThis.Studio = (() => {
     vox: ['Formant','Формантный синтез',60],
     sample: ['Сэмплер','Аудиофайл с устройства',60]
   };
-  const kit = {36:'Бочка',38:'Малый',42:'Хэт',46:'Откр.',49:'Крэш',51:'Райд',39:'Хлопок',45:'Том',48:'Верх.'};
+  const kit = {35:'Бочка 2',36:'Бочка',37:'Обод',38:'Малый',39:'Хлопок',40:'Снэр 2',41:'Том 1',42:'Хэт',43:'Низ.',44:'Педаль',
+    45:'Том',46:'Откр.',47:'Том 4',48:'Верх.',49:'Крэш',50:'Том 6',51:'Райд',53:'Чашка',57:'Крэш 2'};
   const palette=['#ff9194','#67dfbb','#ad9bff','#ffc16f','#77c5ff','#e898d1','#d2e68a','#75dacc'];
   const ranges = {gain:[0,125],pan:[-100,100],cut:[0,100],drive:[0,100],echo:[0,100],
     room:[0,100],duck:[0,100],release:[30,600],swing:[-1,45],base:[12,108]};
@@ -107,7 +108,7 @@ globalThis.Studio = (() => {
     const length=cycle(s,from);
     let count=0;
     for(const [step,p,,v] of read(s,from).notes){
-      if((src.engine==='kit'&&p!==36)||step>=length)continue;
+      if((src.engine==='kit'&&p!==36&&p!==35)||step>=length)continue;
       for(let x=step;x<Math.min((bar+1)*32,cycle(s,id));x+=length){
         if(x<bar*32||used.has(x))continue;
         place(c,note(x,t.base,2,v));used.add(x);count++;
@@ -162,7 +163,9 @@ globalThis.Studio = (() => {
         if(!isTrack(id)||!obj(c)||!int(c.length,0,2048)||!Array.isArray(c.notes))return false;
         const keys=new Set();
         for(const n of c.notes){
-          if(!Array.isArray(n)||n.length!==6||!int(n[0],0,2047)||!int(n[1],0,127)||
+          if(!Array.isArray(n)||(n.length!==6&&n.length!==8)||
+             (n.length===8&&(!int(n[6],-30,59)||!int(n[7],1,122880)))||
+             !int(n[0],0,2047)||!int(n[1],0,127)||
              !int(n[2],1,2048)||!int(n[3],1,127)||!int(n[4],0,100)||!int(n[5],1,4))return false;
           const key=n[0]*128+n[1];if(keys.has(key))return false;keys.add(key);
         }

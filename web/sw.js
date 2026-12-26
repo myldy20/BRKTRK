@@ -25,6 +25,7 @@ const BASE_ASSETS = [
   "./studio.html",
   "./studio/studio.css",
   "./studio/model.js",
+  "./studio/midi.js",
   "./studio/audio.js",
   "./studio/main.js",
   "./studio/parts.js",

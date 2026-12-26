@@ -487,10 +487,12 @@
         tap("select");tap("all");tap("batch");tap("many:dup");tap("select");
       }
       assert(ui.querySelectorAll(".lane").length===16, "Studio track count after batch copies");
-      tap("page:live");tap("play");
+      tap("page:live");tap("record");
       for (let i=0;i<150 && !ui.querySelector("#progress")?.value;i++) await wait(50);
       assert(ui.querySelector("#progress")?.value>0, "Studio audio clock did not advance");
       tap("play");
+      for(let i=0;i<100 && !ui.querySelector('[data-do="wav"]');i++) await wait(40);
+      assert(ui.querySelector('[data-do="wav"]'),"Studio did not finish live capture");
       studio.remove();
 
       result.dataset.diagnostics = JSON.stringify({

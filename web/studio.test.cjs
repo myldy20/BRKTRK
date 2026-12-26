@@ -9,6 +9,7 @@ async function test() {
   runInThisContext(studioVoices());
   require('./studio/model.js');
   require('./studio/audio.js');
+  require('./studio/midi.js');
   const S = Studio, A = StudioAudio;
   const d = S.project();
   assert.ok(S.valid(d));
@@ -120,6 +121,55 @@ async function test() {
   assert.equal(engine.sounding.length,A.maxVoices);
   assert.equal(engine.channels.size,201);
   render(engine,400);
+  const midi=StudioMidi;
+  const session=S.project();
+  session.bpm=120;
+  const keys=S.add(session,'wire'),drums=S.add(session,'kit');
+  const verse=session.scenes[0];
+  verse.bars=4;verse.name='Тема';
+  S.place(S.clip(verse,keys.id),[2,60,2,107,100,1,-9,118]);
+  const ending=S.addScene(session);
+  ending.name='Финал';
+  S.place(S.clip(ending,drums.id),[0,36,1,101,100,1,5,27]);
+  const bytes=await midi.encode(session).arrayBuffer();
+  const parsed=midi.parse(bytes,'test.mid');
+  assert.equal(parsed.bpm,120);
+  assert.deepEqual(parsed.scenes.map(s=>[s.name,s.bars]),[['Тема',4],['Финал',1]]);
+  assert.deepEqual(parsed.lanes.map(l=>l.engine),['wire','kit']);
+  assert.deepEqual(parsed.lanes[0].notes,[{time:111,p:60,v:107,gate:118}]);
+  const roundtrip=midi.convert(parsed);
+  assert.equal(roundtrip.collisions,0);
+  assert.deepEqual(midi.parse(await midi.encode(roundtrip.d).arrayBuffer()).lanes,parsed.lanes);
+  parsed.lanes[0].enabled=false;
+  assert.equal(midi.convert(parsed).d.tracks.length,1);
+  parsed.lanes[1].notes.push({...parsed.lanes[1].notes[0]});
+  assert.equal(midi.convert(parsed).collisions,1);
+  assert.throws(()=>midi.parse(bytes.slice(0,-1)));
+  // Format 0 with running status, note-on velocity zero, a second channel and text.
+  const raw=[0,255,5,1,65,0,144,60,96,0,64,100,60,60,0,0,64,0,
+             0,153,36,88,60,36,0,0,255,47,0];
+  const single=midi.parse(new Uint8Array([77,84,104,100,0,0,0,6,0,0,0,1,1,224,
+    77,84,114,107,0,0,0,raw.length,...raw]));
+  assert.deepEqual(single.lanes.map(l=>[l.enabled,l.notes.length]),[[false,2],[false,1]]);
+  assert.equal(single.lanes[0].notes[1].gate,60);
+  assert.throws(()=>midi.convert(single));
+
+  const chunks=[];
+  let ended=false;
+  const recorder=new A.Engine(48000,e=>{
+    if(e.type==='pcm'){chunks.push(e.bytes);ended=e.done}
+  });
+  recorder.load(A.prepare(session));
+  recorder.command({type:'play',id:verse.id,record:true});
+  assert.ok(render(recorder,5550).every(x=>!x));
+  assert.ok(render(recorder,11000).some(x=>x));
+  recorder.command({type:'stop'});
+  assert.ok(ended&&chunks.length===3);
+  const wav=new DataView(await A.wav(chunks,48000).arrayBuffer());
+  assert.equal(wav.byteLength,44+16550*4);
+  assert.equal(wav.getUint32(24,true),48000);
+  assert.equal(wav.getUint16(22,true),2);
+  assert.equal(wav.getUint32(40,true),wav.byteLength-44);
   console.log('Studio OK: 201 tracks, independent copies, scenes, samples and '+count+' presets');
 }
 test().catch(e=>{console.error(e);process.exitCode=1});
