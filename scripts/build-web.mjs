@@ -75,7 +75,7 @@ cpSync(web, dist, {
     if (!name) return true;
     if (name.endsWith('.test.cjs') || name.startsWith('fixtures/')) return false;
     // Keep the public smoke only for CI; Pages deletes it before publishing.
-    if (name.endsWith('.html') && name !== 'index.html' && name !== 'public-source-browser-smoke.html') return false;
+    if (name.endsWith('.html') && name !== 'index.html' && name !== 'studio.html' && name !== 'public-source-browser-smoke.html') return false;
     return true;
   },
 });
@@ -142,6 +142,7 @@ const updatedAssets = [...new Set([
   ...workletAssets,
   ...bundles,
   './styles.bundle.css',
+  './studio/voices.js',
 ])];
 // Each release gets a content-addressed SW cache identity. A fixed alpha2
 // cache kept the old trusted engine package/JS when users refreshed a newer build.

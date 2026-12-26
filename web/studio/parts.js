@@ -1,0 +1,336 @@
+// SPDX-License-Identifier: GPL-3.0-only
+'use strict';
+let gridTop=0,zoom=2,part=0,octave=60,selected=null,stamp=0,assetTarget=null,gesture=null,euclid=5;
+const current=()=>Studio.read(scene(),tid);
+const length=()=>Studio.cycle(scene(),tid);
+const barMax=()=>Math.ceil(length()/32);
+const isKit=()=>track().engine==='kit';
+const selectedNote=()=>selected&&current().notes.find(n=>n[0]===selected[0]&&n[1]===selected[1]);
+const label=n=>isKit()&&kit[n]?kit[n]:pitch(n);
+function resetEditor(){
+  if(!track())return;
+  bar=clamp(bar,0,barMaxSafe()-1);
+  const first=current().notes.find(n=>Math.floor(n[0]/32)===bar&&n[0]<length());
+  selected=first?first.slice(0,2):null;stamp=0;
+  zoom=current().notes.some(n=>n[0]%2&&Math.floor(n[0]/32)===bar)?1:2;
+  part=first?Math.floor(first[0]%32/(8*zoom)):0;
+  octave=clamp(Math.floor((first?.[1]??track().base)/12)*12,0,115);gridTop=isKit()?0:null;
+}
+function barMaxSafe(){return Math.min(scene().bars,barMax())}
+function enter(id,index,tab){
+  if(!byId(id))return;
+  modal.close();tid=id;bar=index;page='edit';panel=tab;selecting=false;chosen.clear();
+  if(mode==='song')setMode('loop');
+  resetEditor();draw();window.scrollTo(0,0);
+}
+function chooseEngine(replace){
+  popup(replace?'Сменить инструмент':'Добавить дорожку',
+    `<div class="choices">${Object.entries(engines).map(([id,[name,desc]],i)=>
+      btn('create:'+id+':'+(+replace),`<b>${name}</b><small>${desc}</small>`,'choice','','style="--c:'+palette[i%palette.length]+'"')).join('')}</div>
+     <p class="hint">${replace?'Ноты и эффекты останутся на дорожке.':'Новая дорожка появится во всех сценах. Её партии пока пусты.'}</p>`);
+}
+function create(id,replace,asset){
+  modal.close();filter='';
+  const old=tid,previous=track()?.engine;
+  change(()=>{
+    const t=replace?Studio.patch(byId(old),id):Studio.add(d,id);
+    if(replace&&t.name===engines[previous][0])t.name=engines[id][0];
+    if(asset){
+      t.asset='a'+d.next++;d.assets[t.asset]=asset;
+      if(!replace)t.name=asset.name
+    }
+    Studio.prune(d);tid=t.id;if(!replace)bar=0;
+  },true);
+  enter(tid,bar,replace?'sound':'part');hear(tid);
+}
+$('#soundFile').onchange=async e=>{
+  const input=e.target,f=input.files[0];input.value='';if(!f)return;
+  const target=assetTarget;
+  loadingFile=true;
+  try{
+    if(f.size>32*1024*1024)throw Error('Выбери аудиофайл до 32 МБ');
+    const offline=new OfflineAudioContext(1,1,24000);
+    const decoded=await offline.decodeAudioData(await f.arrayBuffer());
+    const mono=new Float32Array(Math.min(288000,decoded.length));
+    for(let ch=0;ch<decoded.numberOfChannels;ch++){
+      const a=decoded.getChannelData(ch);
+      for(let i=0;i<mono.length;i++)mono[i]+=a[i]/decoded.numberOfChannels;
+    }
+    if(!mono.length)throw Error('Файл пуст');
+    if(target&&target!==tid)return;
+    create('sample',!!target,{name:f.name.slice(0,32).trim()||'Семпл',data:Studio.encode(mono)});
+    if(decoded.duration>12)say('Загружены первые 12 секунд');
+  }catch(err){say(err.name==='EncodingError'?'Выбери поддерживаемый браузером аудиофайл':err.message)}
+  finally{loadingFile=false}
+};
+function trackMenu(){
+  popup(track().name,btn('rename:track:'+tid,'Переименовать')+
+    `<div class="swatches">${palette.map((c,i)=>btn('color:'+i,i===track().color?ico('check'):'','swatch','Цвет '+(i+1),'style="--c:'+c+'"')).join('')}</div>`+
+    pair(btn('one:up','Поднять'),btn('one:down','Опустить'))+
+    btn('one:dup',ico('copy')+'Копия со всеми сценами')+
+    btn('engine','Сменить инструмент')+btn('deleteOne','Удалить дорожку','danger'))
+}
+function switcher(){
+  popup('Дорожки',`<input id="quickFind" type="search" placeholder="Найти дорожку" aria-label="Найти дорожку">
+    <div class="quick">${d.tracks.map(t=>btn('switch:'+t.id,esc(t.name)+'<small>'+esc(sub(t))+'</small>',tid===t.id?'on':'')).join('')}</div>${btn('add','Добавить дорожку','primary')}`)
+}
+function editor(){
+  const t=track();
+  return `<section class="surface editor" style="--c:${color(t)}">
+    <div class="row top">${ib('page:tracks','tracks','Все дорожки')+
+      btn('switcher',esc(t.name)+ico('scenes',16),'bare grow','Выбрать дорожку')+
+      ib('hear','speaker','Послушать')+ib('trackMenu','more','Управление дорожкой')}</div>
+    <div class="tabs">${[['part','Партия'],['sound','Звук'],['fx','Эффекты']].map(([id,name])=>btn('tab:'+id,name,id===panel?'on':'')).join('')}</div>
+    ${panel==='part'?piano():panel==='sound'?soundPanel():effects()}
+  </section>`
+}
+function editorTools(){
+  const t=track();
+  return `<section class="surface aside"><div class="row">
+     ${btn('trackMenu',ico('more')+'Дорожка','soft')+btn('solo:'+tid,'Соло',solo.has(tid)?'on':'')+
+       ib('mute:'+tid,t.mute?'mute':'speaker',t.mute?'Включить':'Выключить',t.mute?'danger':'')}</div>
+    ${panel==='part'?pair(btn('copy','Копия такта'),btn('paste','Вставить','','',clipboard?'':'disabled'))+
+      pair(btn('duplicateBar','Ещё такт'),btn('clear','Очистить'))+
+      `<p class="hint">Коснись пустой клетки для ввода. Нажми на ноту, чтобы изменить длину, силу, вероятность или повторы.</p>`:''}
+    ${pair(btn('one:dup','Дубликат'),btn('add','+ Дорожка'))}
+    <p class="hint">${panel==='part'?'Партия относится к одной сцене.':'Звук и эффекты этой дорожки общие для всех сцен.'}</p></section>`
+}
+function slider(k,v,min,max,label,target=tid,step=1,display=v){
+  return `<label class="slider"><span>${esc(label)}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${v}" aria-label="${esc(label)}" data-key="${k}" data-target="${target}"><output>${esc(display)}</output></label>`
+}
+function option(k,v,label,items){
+  return `<label class="option"><span>${esc(label)}</span><select aria-label="${esc(label)}" data-menu="${k}">${items.map(([id,name])=>`<option value="${id}" ${String(v)===String(id)?'selected':''}>${esc(name)}</option>`).join('')}</select></label>`
+}
+function valueLabel(k,v,p){
+  if(k==='tune')return Math.round((v-.5)*48)+' ст.';
+  if(p?.plainCurve==='exponential'){
+    const [a,b]=p.plainRange;
+    return Math.round(a*(b/a)**v)+' '+p.unit
+  }
+  return Math.round(v*100)+'%'
+}
+function soundPanel(){
+  const t=track(),bank=Studio.spec(t.engine);
+  return `<div class="rack"><div class="row"><h2>${engines[t.engine][0]}</h2>${btn('engine','Сменить','soft')}</div>
+    ${bank?option('preset',t.preset,'Пресет',[[-1,'Исходный'],...bank.presets.map((p,i)=>[i,p.name])]):''}
+    ${t.engine==='sample'?`<p>${esc(sub(t))}</p>${btn('create:sample:1','Другой файл')}<p class="hint">До 12 с, моно, 24 кГц. Исходная нота C4.</p>`:''}
+    ${Studio.parameters(t.engine).map(p=>{
+       const v=t.params[p.id];
+       if(p.values)return option('p.'+p.id,Math.round(v*(p.values.length-1)),p.label,p.values.map((s,i)=>[i,s]));
+       return slider('p.'+p.id,v,0,1,p.label,tid,.001,valueLabel(p.id,v,p));
+    }).join('')}
+    ${btn('hear',ico('speaker')+'Послушать','primary')}</div>`
+}
+function effects(){
+  const t=track();
+  return `<div class="rack"><h3>Канал</h3>
+    ${slider('gain',t.gain,0,125,'Уровень')+slider('pan',t.pan,-100,100,'Панорама')}
+    <h3>Обработка</h3>
+    ${slider('cut',t.cut,0,100,'Фильтр')+slider('drive',t.drive,0,100,'Перегруз')}
+    <h3>Посылы</h3>
+    ${slider('echo',t.echo,0,100,'Эхо · 3/16')+slider('room',t.room,0,100,'Комната')}
+    <h3>Сайдчейн</h3>
+    ${option('source',t.source||'','Источник',[['','Нет'],...d.tracks.filter(x=>x!==t).map(x=>[x.id,x.name])])}
+    ${slider('duck',t.duck,0,100,'Глубина')+slider('release',t.release,30,600,'Возврат, мс')}
+    <p class="hint">Каждая нота источника приглушает эту дорожку. У ударных срабатывает только бочка. Отключённый источник тоже управляет сайдчейном.</p></div>`
+}
+function piano(){
+  const t=track(),s=scene(),count=barMaxSafe(),from=bar*32+part*8*zoom;
+  const rows=isKit()?[...new Set([36,38,42,46,49,51,39,45,48,...current().notes.map(n=>n[1])])]:
+    range(13).map(i=>octave+12-i);
+  const notes=Studio.copyBar(s,tid,bar),n=selectedNote();
+  const cells=rows.map(p=>`<div class="line">
+    ${btn('key:'+p,esc(label(p)),'key','Прослушать '+label(p))}
+    ${range(8).map(i=>{
+      const x=from+i*zoom,hit=notes.find(a=>a[0]===x%32&&a[1]===p);
+      const held=!isKit()&&current().notes.some(a=>a[0]<x&&a[0]+a[2]>x&&a[1]===p);
+      const extra=zoom===2&&notes.some(a=>a[0]===x%32+1&&a[1]===p);
+      const active=n&&n[0]===x&&n[1]===p;
+      return btn('cell:'+x+':'+p,hit?(hit[5]>1?'×'+hit[5]:hit[4]<100?'%':'●'):'',
+        'cell '+(hit?'hit ':held?'tail ':'')+(active?'picked ':'')+(extra?'extra':''),
+        label(p)+' · шаг '+(x%32/zoom+1)+(hit?' · нота':''),'data-x="'+x+'" '+(x>=length()?'disabled':'')+' style="--v:'+(hit?hit[3]/127:0)+'"');
+    }).join('')}</div>`).join('');
+  return `<div class="row barhead">
+    ${btn('bars','Такт '+(bar+1)+' / '+count,'soft')+btn('grid','1/'+(32/zoom),'soft')+
+       btn('clip',length()/2+' ш.','soft','Длина партии и свинг')+ib('ideas','wave','Идеи')}
+    </div>
+    <div class="pages">${range(4/zoom).map(i=>btn('part:'+i,zoom===2?['Доли 1–2','Доли 3–4'][i]:'Доля '+(i+1),part===i?'on':'','',''+(bar*32+i*8*zoom>=length()?'disabled':''))).join('')}</div>
+    <div class="scroll" id="gridScroll"><div class="line marks"><small>${isKit()?'Ритм':'Ноты'}</small>${range(8).map(i=>`<small data-x="${from+i*zoom}">${part*8+i+1}</small>`).join('')}</div>${cells}</div>
+    ${isKit()?'':`<div class="row oct">${btn('oct:-1','− октава','soft')+btn('chord',['Нота','Квинта','Минор','Мажор'][stamp],stamp?'on':'soft')+btn('oct:1','+ октава','soft')}</div>`}
+    <div class="row inspector">${n?btn('hear',ico('speaker')+' '+label(n[1]),'bare')+
+      btn('note','Сила '+n[3]+' · '+n[2]/2+' ш.','soft','Изменить ноту')+ib('erase','bin','Удалить ноту','danger'):'<small>Нажми на клетку, чтобы поставить ноту.</small>'}</div>
+    <div class="row">${btn('barloop',ico('loop')+'Такт',mode==='bar'?'on':'')+btn('ideas','Идеи для такта','grow')}</div>
+    <p class="hint">${esc(s.name)} · ${esc(sub(t))}${current().length?' · цикл '+length()/2+' шага':''}</p>`
+}
+function paintPart(){
+  const x=playing&&track()?Math.floor(step%length()/zoom)*zoom:-1;
+  for(const el of $$('#gridScroll [data-x]'))el.classList.toggle('now',+el.dataset.x===x);
+  $$('.pages button').forEach((el,i)=>el.classList.toggle('nowPage',i===Math.floor((x-bar*32)/(zoom*8))));
+}
+function noteDialog(){
+  const n=selectedNote();if(!n)return;
+  popup(label(n[1])+' · шаг '+(n[0]%32/2+1),
+    slider('n.3',n[3],1,127,'Сила')+slider('n.2',n[2],1,Math.max(n[2],32),'Длина, 1/32')+
+    slider('n.4',n[4],0,100,'Вероятность')+slider('n.5',n[5],1,4,'Повторы')+
+    pair(btn('erase','Удалить','danger'),btn('close','Готово','primary')))
+}
+function clipDialog(){
+  const t=track(),c=current();
+  popup('Цикл партии',`<p>${esc(t.name)} · ${esc(scene().name)}</p>
+    <form id="cycle"><input type="number" min="0.5" step="0.5" max="${scene().bars*16}" value="${Math.min(length()/2,scene().bars*16)}" aria-label="Шагов в цикле" required><button class="primary">Применить</button></form>
+    <p class="hint">Длина в шестнадцатых. Например, цикл в 12 шагов против 16. Скрытые ноты сохраняются.</p>
+    ${btn('autoLength','По длине сцены',!c.length?'on':'')}
+    ${slider('swing',Math.max(0,t.swing),0,45,'Свинг, %')}
+    ${btn('inheritSwing','Свинг проекта · '+d.swing+'%',t.swing<0?'on':'')}`);
+  $('#cycle').onsubmit=e=>{
+    e.preventDefault();const v=+$('#cycle input').value*2;
+    modal.close();change(()=>{Studio.clip(scene(),tid).length=v;resetEditor()})
+  }
+}
+function ideas(){
+  const sources=d.tracks.filter(t=>t.id!==tid).sort((a,b)=>(b.engine==='kit')-(a.engine==='kit'));
+  popup('Идеи для такта',(!isKit()&&sources.length?`<h3>Подхватить ритм</h3>
+    ${option('reference',sources[0].id,'По партии',sources.map(t=>[t.id,t.name]))}
+    ${btn('follow','Подставить ноты','primary')}
+    <p class="hint">Берём удары бочки или ритм выбранного инструмента. Твои ноты остаются на месте.</p>`:'')+
+    '<h3>Евклидов ритм</h3>'+slider('euclid',euclid,1,16,'Ударов')+
+    btn('euclid','Добавить на '+label(selectedNote()?.[1]??track().base))+
+    '<p class="hint">Удары распределяются по такту. Нажми на другую ноту в редакторе, чтобы сменить высоту или барабан.</p>')
+}
+function tapCell(x,p){
+  const c=current(),n=c.notes.find(a=>a[0]===x&&a[1]===p);
+  if(n){
+    if(selectedNote()===n){noteDialog();return}
+    selected=[x,p];draw();hear(tid,p,n[3]);return
+  }
+  change(()=>{
+    const chord=[[0],[0,7,12],[0,3,7],[0,4,7]][stamp],c=Studio.clip(scene(),tid);
+    for(const interval of chord)if(p+interval<=127&&!c.notes.some(a=>a[0]===x&&a[1]===p+interval))
+      Studio.place(c,Studio.note(x,p+interval,zoom));
+    selected=[x,p];
+  });
+  hear(tid,p)
+}
+
+
+function editAction(cmd,id,arg){
+  const t=track(),s=scene(),i=Number(id);
+  switch(cmd){
+    case 'create':
+      if(id==='sample'){
+        assetTarget=+arg?tid:null;$('#soundFile').click();
+      }else create(id,+arg);
+      break;
+    case 'engine':chooseEngine(true);break;
+    case 'switcher':switcher();break;
+    case 'switch':enter(id,bar,panel);break;
+    case 'trackMenu':trackMenu();break;
+    case 'color':modal.close();change(()=>t.color=i);break;
+    case 'tab':panel=id;draw();break;
+    case 'bars':
+      popup(s.name,`<div class="bars">${range(barMaxSafe()).map(i=>btn('bar:'+i,i+1,i===bar?'on':'')).join('')}</div>`+
+        btn('duplicateBar','Скопировать в новый такт')+btn('length','Длина сцены'));break;
+    case 'bar':
+      modal.close();bar=i;resetEditor();draw();
+      if(playing&&mode==='bar')play(sid,bar);break;
+    case 'barloop':
+      setMode(mode==='bar'?'loop':'bar');draw();
+      if(mode==='bar')play(sid,bar);
+      break;
+    case 'grid':part=Math.floor(part*zoom/(3-zoom));zoom=3-zoom;draw();break;
+    case 'oct':octave=clamp(octave+i*12,0,115);gridTop=0;draw();break;
+    case 'part':selected=null;part=i;draw();break;
+    case 'cell':tapCell(i,+arg);break;
+    case 'key':hear(tid,i);break;
+    case 'hear':hear(tid,selectedNote()?.[1]??t.base);break;
+    case 'note':noteDialog();break;
+    case 'erase':{
+      const n=selectedNote();modal.close();if(!n)return;
+      change(()=>{const c=current();c.notes=c.notes.filter(a=>a!==n);selected=null});break
+    }
+    case 'clip':clipDialog();break;
+    case 'chord':stamp=(stamp+1)%4;draw();break;
+    case 'autoLength':modal.close();change(()=>{Studio.clip(s,tid).length=0;resetEditor()});break;
+    case 'inheritSwing':modal.close();change(()=>t.swing=-1);break;
+    case 'copy':clipboard={kit:isKit(),notes:Studio.copyBar(s,tid,bar)};draw();say('Скопирован такт '+(bar+1));break;
+    case 'paste':
+      if(!clipboard||isKit()!==clipboard.kit){say('У ударных и нот разные сетки');return}
+      change(()=>{Studio.putBar(s,tid,bar,copy(clipboard.notes));resetEditor()});break;
+    case 'clear':change(()=>{Studio.putBar(s,tid,bar,[]);resetEditor()});break;
+    case 'duplicateBar':
+      if(s.bars===64){say('В сцене уже 64 такта');return}
+      modal.close();
+      change(()=>{
+        const notes=Studio.copyBar(s,tid,bar);
+        bar=s.bars++;Studio.putBar(s,tid,bar,notes);
+        Studio.clip(s,tid).length=0;resetEditor()
+      });say('Добавлен такт выбранной партии');break;
+    case 'ideas':ideas();break;
+    case 'follow':{
+      const ref=$('[data-menu=reference]').value;modal.close();
+      change(()=>{const count=Studio.follow(d,s,tid,ref,bar);resetEditor();say('Добавлено нот · '+count)});
+      break
+    }
+    case 'euclid':{
+      const p=selectedNote()?.[1]??t.base;modal.close();
+      change(()=>{
+        const c=Studio.clip(s,tid);
+        for(let k=0;k<euclid;k++){
+          const x=bar*32+2*Math.floor(k*16/euclid);
+          if(x<length()&&!c.notes.some(a=>a[0]===x&&a[1]===p))Studio.place(c,Studio.note(x,p));
+        }
+      });break
+    }
+  }
+}
+document.addEventListener('input',e=>{
+  const el=e.target;
+  if(el.id==='filter'){filter=el.value;drawList();return}
+  if(el.id==='quickFind'){
+    for(const b of $$('.quick button'))b.hidden=!b.textContent.toLowerCase().includes(el.value.toLowerCase());return
+  }
+  const k=el.dataset.key;if(!k)return;
+  let value=+el.value,display=value;
+  if(k==='euclid'){euclid=value;el.nextElementSibling.value=value;return}
+  const id=el.dataset.target,t=byId(id);
+  if(gesture!==el){history(snapshot());gesture=el;$('#head [data-do=undo]').disabled=false}
+  if(id==='project'){
+    d[k]=value;send({type:'tempo',bpm:d.bpm,swing:d.swing});header();
+  }else if(k.startsWith('n.')){
+    const n=selectedNote();if(!n)return;n[+k.slice(2)]=value;
+  }else{
+    if(k.startsWith('p.')){
+      const key=k.slice(2);
+      if(key==='start')value=Math.min(t.params.end-.001,value);
+      if(key==='end')value=Math.max(t.params.start+.001,value);
+      el.value=value;t.params[key]=value;
+      display=valueLabel(key,value,Studio.parameters(t.engine).find(p=>p.id===key));
+    }else t[k]=value;
+    send({type:'set',track:t})
+  }
+  el.nextElementSibling.value=display;
+});
+function commitGesture(){
+  if(!gesture)return;
+  const key=gesture.dataset.key;gesture=null;
+  if(key.startsWith('n.')){sync();draw()}
+  save()
+}
+document.addEventListener('change',e=>{
+  const el=e.target;commitGesture();
+  const key=el.dataset.menu;if(!key||key==='reference')return;
+  const t=track(),v=el.value;
+  change(()=>{
+    if(key==='preset')Studio.patch(t,t.engine,+v);
+    if(key==='source'){t.source=v||null;if(v&&!t.duck)t.duck=50}
+    if(key.startsWith('p.')){
+      const k=key.slice(2),p=Studio.parameters(t.engine).find(a=>a.id===k);
+      t.params[k]=+v/(p.values.length-1);
+    }
+  });
+  if(key==='preset')hear(tid)
+});
+window.addEventListener('pagehide',commitGesture);
+document.addEventListener('pointercancel',commitGesture);
+document.addEventListener('focusout',e=>{if(e.target===gesture)commitGesture()});
+boot();

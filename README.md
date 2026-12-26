@@ -1,16 +1,26 @@
 # BRKTRK
 
-BRKTRK is an eight-track browser music tracker built around reusable Song → Chain → Phrase → Instrument objects.
+BRKTRK has two browser workspaces. [**Studio**](https://myldy20.github.io/BRKTRK/studio.html) is a touch-first sequencer with an expandable track list, a mixer, editable scenes and a live launcher. [**Classic**](https://myldy20.github.io/BRKTRK/) is the eight-track tracker built around reusable Song → Chain → Phrase → Instrument objects.
+
+## Studio · first release
+
+[Open Studio](https://myldy20.github.io/BRKTRK/studio.html) · [Инструкция на русском](docs/STUDIO_RU.md)
+
+Start with the small demo or create a blank project. Add instruments as needed, select and copy groups across scenes, or tap a part to edit notes, synthesis and effects. Studio includes the six performance synths with 48 presets, two-operator FM, synthesized drums and a sample instrument. Track count has no fixed slot limit. The renderer has a 64-voice budget and device resources determine real-world capacity.
+
+Studio uses a separate browser draft and portable `.brks` projects. Open existing tracker projects in Classic. There is no automatic conversion between the two formats.
+
+## Classic
 
 This public-source candidate corresponds to Web 0.9.0. The original BRKTRK host is released under GNU GPL version 3 only (SPDX: GPL-3.0-only). See LICENSE and NOTICE.md for licensing and third-party credits.
 
-## Play online
+### Play online
 
 Open [BRKTRK on GitHub Pages](https://myldy20.github.io/BRKTRK/). The browser runs the tracker locally. Its 10 instruments offer 116 factory presets. The new 808, Swarm, Phase, Vox, Chip and Wire voices join Poly, FM, Modal and Bogie. Engine packages load on demand and projects retain their exact package hash.
 
 [Как пользоваться новыми звуками, ладами и арпеджиатором](docs/PERFORMANCE_RU.md) · [Sources, changes and licenses](engines/performance/ORIGINS.md)
 
-## First session
+### First session
 
 1. In **Phrase**, tap **BOGIE** for drums, **808** for sub bass or **WIRE** for a plucked string. The first tap creates and auditions the instrument.
 2. Use **KEYS → JAM** to try a scale while stopped. **WRITE** enters pitches. **STEPS** toggles the 16 rows. Use **TOOLS** for per-row velocity, probability, retrigger and cut, or to rotate and transpose a phrase.
