@@ -298,6 +298,7 @@ document.addEventListener('input',e=>{
     d[k]=value;send({type:'tempo',bpm:d.bpm,swing:d.swing});header();
   }else if(k.startsWith('n.')){
     const n=selectedNote();if(!n)return;n[+k.slice(2)]=value;
+    if(k==='n.2'&&n.length===8)n[7]=value*60;
   }else{
     if(k.startsWith('p.')){
       const key=k.slice(2);

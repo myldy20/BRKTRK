@@ -15,10 +15,12 @@
   <dialog aria-labelledby="title"></dialog>
   <div role="status" id="notice"></div>
   <input hidden type="file" accept="application/json,.json,.brks" id="projectFile">
+  <input hidden type="file" accept=".mid,.midi,audio/midi" id="midiFile">
   <input hidden type="file" accept="audio/*,.wav,.mp3,.flac,.m4a" id="soundFile">
   <noscript>Для запуска студии включи JavaScript.</noscript>
   <script src="./studio/voices.js"></script>
   <script src="./studio/model.js"></script>
+  <script src="./studio/midi.js"></script>
   <script src="./studio/audio.js"></script>
   <script src="./studio/main.js"></script>
   <script src="./studio/parts.js"></script>

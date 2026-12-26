@@ -185,3 +185,11 @@ form{display:grid;gap:14px}
  .surface{padding:9px}
  .tabs button{font-size:.84rem}
 }
+.importLane{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,42%);align-items:center;gap:9px}
+.importLane label{min-height:44px;display:flex;align-items:center;min-width:0;gap:9px}
+.importLane input{flex:none;width:21px;height:21px;accent-color:var(--mint);margin:0}
+.importLane span{min-width:0}
+.importLane b,.importLane small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.importLane:has(input:not(:checked)) span{opacity:.6}
+.recBar{margin:10px 0}
+.transport.armed{background:#ff9194;box-shadow:0 0 0 3px #ff919422}

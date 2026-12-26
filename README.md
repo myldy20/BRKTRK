@@ -8,6 +8,8 @@ BRKTRK has two browser workspaces. [**Studio**](https://myldy20.github.io/BRKTRK
 
 Start with the small demo or create a blank project. Add instruments as needed, select and copy groups across scenes, or tap a part to edit notes, synthesis and effects. Studio includes the six performance synths with 48 presets, two-operator FM, synthesized drums and a sample instrument. Track count has no fixed slot limit. The renderer has a 64-voice budget and device resources determine real-world capacity.
 
+Studio imports MIDI files with per-track instrument selection and marker-based scenes. Export MIDI or capture up to five minutes of live stereo output as a WAV. See the [quick start](docs/STUDIO_RU.md) for timing, recording and format limits.
+
 Studio uses a separate browser draft and portable `.brks` projects. Open existing tracker projects in Classic. There is no automatic conversion between the two formats.
 
 ## Classic
