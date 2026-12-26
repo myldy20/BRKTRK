@@ -2,11 +2,13 @@
 
 BRKTRK has two browser workspaces. [**Studio**](https://myldy20.github.io/BRKTRK/studio.html) is a touch-first sequencer with an expandable track list, a mixer, editable scenes and a live launcher. [**Classic**](https://myldy20.github.io/BRKTRK/) is the eight-track tracker built around reusable Song → Chain → Phrase → Instrument objects.
 
-## Studio · first release
+## Studio
 
 [Open Studio](https://myldy20.github.io/BRKTRK/studio.html) · [Инструкция на русском](docs/STUDIO_RU.md)
 
 Start with the small demo or create a blank project. Add instruments as needed, select and copy groups across scenes, or tap a part to edit notes, synthesis and effects. Studio includes the six performance synths with 48 presets, two-operator FM, synthesized drums and a sample instrument. Track count has no fixed slot limit. The renderer has a 64-voice budget and device resources determine real-world capacity.
+
+Build and reorder insert effects, draw parameter automation on each clip, or start from a rack preset. Low-band ducking can follow the timing and velocity of a kick. Existing Studio files open with the original filter and drive order.
 
 Studio imports MIDI files with per-track instrument selection and marker-based scenes. Export MIDI or capture up to five minutes of live stereo output as a WAV. See the [quick start](docs/STUDIO_RU.md) for timing, recording and format limits.
 

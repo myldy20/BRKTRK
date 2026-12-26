@@ -482,6 +482,14 @@
       assert(ui.querySelector(".cell.hit"), "No note after Studio edit");
       tap("tab:fx");
       assert(ui.querySelector("[data-menu=source]"), "Sidechain picker missing");
+      tap("fxAdd");tap("fxCreate:chorus");
+      tap("motion:u3.mix");tap("line:wave");tap("line:done");
+      assert(ui.querySelector('[data-reading="u3.mix"]'), "No effect automation after editing");
+      tap("fxMove:u3:up");
+      assert(ui.querySelectorAll(".insertName b")[1].textContent==="Хорус", "Insert did not move");
+      tap("tab:sound");tap("motion:synth.index");tap("line:rise");tap("line:done");
+      assert(ui.querySelector('[data-reading="synth.index"]'), "FM automation missing");
+      assert(ui.documentElement.scrollWidth<=width, "Studio sound controls overflow");
       tap("page:tracks");
       for (let i=0;i<2;i++) {
         tap("select");tap("all");tap("batch");tap("many:dup");tap("select");

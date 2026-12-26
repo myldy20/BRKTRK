@@ -19,7 +19,7 @@ function resetEditor(){
 function barMaxSafe(){return Math.min(scene().bars,barMax())}
 function enter(id,index,tab){
   if(!byId(id))return;
-  modal.close();tid=id;bar=index;page='edit';panel=tab;selecting=false;chosen.clear();
+  modal.close();expandedFx='';tid=id;bar=index;page='edit';panel=tab;selecting=false;chosen.clear();
   if(mode==='song')setMode('loop');
   resetEditor();draw();window.scrollTo(0,0);
 }
@@ -27,12 +27,13 @@ function chooseEngine(replace){
   popup(replace?'Сменить инструмент':'Добавить дорожку',
     `<div class="choices">${Object.entries(engines).map(([id,[name,desc]],i)=>
       btn('create:'+id+':'+(+replace),`<b>${name}</b><small>${desc}</small>`,'choice','','style="--c:'+palette[i%palette.length]+'"')).join('')}</div>
-     <p class="hint">${replace?'Ноты и эффекты останутся на дорожке.':'Новая дорожка появится во всех сценах. Её партии пока пусты.'}</p>`);
+     <p class="hint">${replace?'Ноты и эффекты сохранятся. При смене типа инструмента его автоматизация звука сбросится.':'Новая дорожка появится во всех сценах. Её партии пока пусты.'}</p>`);
 }
 function create(id,replace,asset){
   modal.close();filter='';
   const old=tid,previous=track()?.engine;
   change(()=>{
+    if(replace&&previous!==id)FX.removeSoundLanes(d,byId(old));
     const t=replace?Studio.patch(byId(old),id):Studio.add(d,id);
     if(replace&&t.name===engines[previous][0])t.name=engines[id][0];
     if(asset){
@@ -93,7 +94,7 @@ function editorTools(){
       pair(btn('duplicateBar','Ещё такт'),btn('clear','Очистить'))+
       `<p class="hint">Коснись пустой клетки для ввода. Нажми на ноту, чтобы изменить длину, силу, вероятность или повторы.</p>`:''}
     ${pair(btn('one:dup','Дубликат'),btn('add','+ Дорожка'))}
-    <p class="hint">${panel==='part'?'Партия относится к одной сцене.':'Звук и эффекты этой дорожки общие для всех сцен.'}</p></section>`
+    <p class="hint">${panel==='part'?'Партия относится к одной сцене.':panel==='fx'?'Цепочка общая для всех сцен. Кнопка с кривой рядом с ручкой открывает автоматизацию этой партии.':'Звук этой дорожки общий для всех сцен.'}</p></section>`
 }
 function slider(k,v,min,max,label,target=tid,step=1,display=v){
   return `<label class="slider"><span>${esc(label)}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${v}" aria-label="${esc(label)}" data-key="${k}" data-target="${target}"><output>${esc(display)}</output></label>`
@@ -110,29 +111,21 @@ function valueLabel(k,v,p){
   return Math.round(v*100)+'%'
 }
 function soundPanel(){
-  const t=track(),bank=Studio.spec(t.engine);
+  const t=track(),bank=Studio.spec(t.engine),defs=FX.targets(t);
   return `<div class="rack"><div class="row"><h2>${engines[t.engine][0]}</h2>${btn('engine','Сменить','soft')}</div>
     ${bank?option('preset',t.preset,'Пресет',[[-1,'Исходный'],...bank.presets.map((p,i)=>[i,p.name])]):''}
     ${t.engine==='sample'?`<p>${esc(sub(t))}</p>${btn('create:sample:1','Другой файл')}<p class="hint">До 12 с, моно, 24 кГц. Исходная нота C4.</p>`:''}
     ${Studio.parameters(t.engine).map(p=>{
        const v=t.params[p.id];
        if(p.values)return option('p.'+p.id,Math.round(v*(p.values.length-1)),p.label,p.values.map((s,i)=>[i,s]));
-       return slider('p.'+p.id,v,0,1,p.label,tid,.001,valueLabel(p.id,v,p));
+       const key='synth.'+p.id;
+       const raw=slider('p.'+p.id,v,0,1,p.label,tid,.001,valueLabel(p.id,v,p));
+       if(!defs.has(key))return raw;
+       const lane=current().lanes?.[key];
+       return `<div class="fxSlider soundKnob">${lane?.on?laneControl(t,key,defs.get(key)):raw}
+         ${fxIcon('curve','Автоматизация · '+p.label,'motion:'+key,lane?.on?'lit':lane?'hasLane':'')}</div>`;
     }).join('')}
     ${btn('hear',ico('speaker')+'Послушать','primary')}</div>`
-}
-function effects(){
-  const t=track();
-  return `<div class="rack"><h3>Канал</h3>
-    ${slider('gain',t.gain,0,125,'Уровень')+slider('pan',t.pan,-100,100,'Панорама')}
-    <h3>Обработка</h3>
-    ${slider('cut',t.cut,0,100,'Фильтр')+slider('drive',t.drive,0,100,'Перегруз')}
-    <h3>Посылы</h3>
-    ${slider('echo',t.echo,0,100,'Эхо · 3/16')+slider('room',t.room,0,100,'Комната')}
-    <h3>Сайдчейн</h3>
-    ${option('source',t.source||'','Источник',[['','Нет'],...d.tracks.filter(x=>x!==t).map(x=>[x.id,x.name])])}
-    ${slider('duck',t.duck,0,100,'Глубина')+slider('release',t.release,30,600,'Возврат, мс')}
-    <p class="hint">Каждая нота источника приглушает эту дорожку. У ударных срабатывает только бочка. Отключённый источник тоже управляет сайдчейном.</p></div>`
 }
 function piano(){
   const t=track(),s=scene(),count=barMaxSafe(),from=bar*32+part*8*zoom;
@@ -300,13 +293,17 @@ document.addEventListener('input',e=>{
     const n=selectedNote();if(!n)return;n[+k.slice(2)]=value;
     if(k==='n.2'&&n.length===8)n[7]=value*60;
   }else{
-    if(k.startsWith('p.')){
+    if(k.startsWith('fx.'))display=editFxSlider(t,k,value,el);
+    else if(k.startsWith('p.')){
       const key=k.slice(2);
       if(key==='start')value=Math.min(t.params.end-.001,value);
       if(key==='end')value=Math.max(t.params.start+.001,value);
       el.value=value;t.params[key]=value;
       display=valueLabel(key,value,Studio.parameters(t.engine).find(p=>p.id===key));
-    }else t[k]=value;
+    }else{
+      t[k]=value;
+      if(el.closest('.fxSlider')&&FX.bus[k])display=FX.bus[k][3](value)
+    }
     send({type:'set',track:t})
   }
   el.nextElementSibling.value=display;
@@ -323,6 +320,7 @@ document.addEventListener('change',e=>{
   const t=track(),v=el.value;
   change(()=>{
     if(key==='preset')Studio.patch(t,t.engine,+v);
+    if(key==='duckMode')t.duckMode=v;
     if(key==='source'){t.source=v||null;if(v&&!t.duck)t.duck=50}
     if(key.startsWith('p.')){
       const k=key.slice(2),p=Studio.parameters(t.engine).find(a=>a.id===k);

@@ -148,19 +148,20 @@ globalThis.Studio = (() => {
       try{if(atob(a.data).length%2)return false}catch{return false}
     }
     for(const t of d.tracks){
-      if(!obj(t)||!take(t.id,'t')||!title(t.name)||!int(t.color,0,palette.length-1)||typeof t.mute!=='boolean'||
+      if(!obj(t)||!StudioFX.validTrack(t)||!take(t.id,'t')||!title(t.name)||!int(t.color,0,palette.length-1)||typeof t.mute!=='boolean'||
          typeof t.engine!=='string'||!Object.hasOwn(engines,t.engine)||!obj(t.params)||
          !int(t.preset,-1,(spec(t.engine)?.presets.length||0)-1)||
          !Object.entries(ranges).every(([k,range])=>int(t[k],...range))||
          !parameters(t.engine).every(p=>Number.isFinite(t.params[p.id])&&t.params[p.id]>=0&&t.params[p.id]<=1))return false;
       if(t.engine==='sample'?(!ids.has(t.asset)||t.asset[0]!=='a'||t.params.start>=t.params.end):t.asset!==null)return false;
     }
+    const tracks=new Map(d.tracks.map(t=>[t.id,t]));
     const isTrack=id=>ids.has(id)&&id[0]==='t';
     for(const t of d.tracks)if(t.source!==null&&(!isTrack(t.source)||t.source===t.id))return false;
     for(const s of d.scenes){
       if(!obj(s)||!take(s.id,'s')||!title(s.name)||!int(s.bars,1,64)||!obj(s.clips))return false;
       for(const [id,c] of Object.entries(s.clips)){
-        if(!isTrack(id)||!obj(c)||!int(c.length,0,2048)||!Array.isArray(c.notes))return false;
+        if(!isTrack(id)||!obj(c)||!int(c.length,0,2048)||!Array.isArray(c.notes)||!StudioFX.validLanes(tracks.get(id),c.lanes))return false;
         const keys=new Set();
         for(const n of c.notes){
           if(!Array.isArray(n)||(n.length!==6&&n.length!==8)||

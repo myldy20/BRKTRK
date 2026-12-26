@@ -7,6 +7,8 @@ async function test() {
   // CI runs these tests before the generated store exists.
   const { studioVoices } = await import('../scripts/build-studio-voices.mjs');
   runInThisContext(studioVoices());
+  require('./studio/fx.js');
+  require('./studio/strip.js');
   require('./studio/model.js');
   require('./studio/audio.js');
   require('./studio/midi.js');

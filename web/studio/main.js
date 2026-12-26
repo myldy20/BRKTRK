@@ -4,6 +4,9 @@ const $=q=>document.querySelector(q), $$=q=>Array.from(document.querySelectorAll
 const {clamp,range,copy,engines,palette,kit}=Studio;
 const modal=$('dialog');
 const icons={
+  up:'M5 15l7-7 7 7',down:'M5 9l7 7 7-7',left:'M15 5l-7 7 7 7',right:'M9 5l7 7-7 7',
+  power:'M12 2v10M6.5 5.4a9 9 0 1 0 11 0',
+  curve:'M3 18h3v3H3zM18 3h3v3h-3zM6 19C16 19 8 5 18 5',
   tracks:'M3 5h4M10 5h11M3 12h11M17 12h4M3 19h3M9 19h12',
   live:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
   mix:'M6 3v10M6 16v5M3 13h6v3H3zM17 3v4M17 10v11M14 7h6v3h-6z',
@@ -205,6 +208,8 @@ async function audio(){
   if(!initializing)initializing=(async()=>{
     try{
       await ctx.audioWorklet.addModule('./studio/voices.js');
+      await ctx.audioWorklet.addModule('./studio/fx.js');
+      await ctx.audioWorklet.addModule('./studio/strip.js');
       await ctx.audioWorklet.addModule('./studio/audio.js');
       node=new AudioWorkletNode(ctx,'brktrk-studio',{numberOfInputs:0,numberOfOutputs:1,outputChannelCount:[2]});
       node.port.onmessage=e=>clock(e.data);
@@ -275,6 +280,7 @@ function clock(e){
     return
   }
   if(!playing||e.ticket!==ticket)return;
+  if(e.tapId===tid&&page==='edit'&&panel==='fx')paintReduction(e.reduction);
   if(!e.playing){playing=false;queued=null;step=-1;bar=0;draw();return}
   if(!d.scenes.some(s=>s.id===e.scene))return;
   const refresh=e.scene!==sid||queued!==e.queued;
@@ -321,7 +327,7 @@ function map(t){
 function lane(t){
   const c=Studio.read(scene(),t.id),isSelected=chosen.has(t.id);
   return `<div class="lane ${audible(t)?'':'off'} ${isSelected?'selected':''}" style="--c:${color(t)}" data-track="${t.id}">
-  ${btn((selecting?'mark:':'edit:')+t.id,`<span class="identity"><b>${esc(t.name)}</b><small>${esc(sub(t))}${c.length?' · '+c.length/2+' ш.':''}</small></span>
+  ${btn((selecting?'mark:':'edit:')+t.id,`<span class="identity"><b>${esc(t.name)}</b><small>${activeLines(c)?ico('curve',14):''}${esc(sub(t))}${c.length?' · '+c.length/2+' ш.':''}</small></span>
     <span class="pattern" style="--bars:${Math.min(scene().bars,8)}">${map(t)}</span>`,'laneOpen',(selecting?'Выбрать ':'Редактировать ')+t.name)}
   ${selecting?ib('mark:'+t.id,isSelected?'check':'select','Выбрать · '+t.name,isSelected?'lit':''):
     ib('mute:'+t.id,audible(t)?'speaker':'mute',(audible(t)?'Выключить ':'Включить ')+t.name)}
@@ -332,7 +338,7 @@ function drawList(){
   $('#lanes').innerHTML=(list.length?list.map(page==='mix'?mixerRow:lane).join(''):
     filter?'<p class="empty">Совпадений нет</p>':'<div class="empty">'+ico('tracks',36)+'<h2>Первая партия</h2><p>Выбери инструмент и поставь ноты на сетке.</p>'+btn('add','Создать дорожку','primary')+'</div>')+
     (list.length&&page==='tracks'?'<div class="rail"><i id="needle"></i></div>':'');
-  paint();
+  bindReadouts();paint();
 }
 function toolbar(){
   return `<div class="trackTools"><div class="row tools">
@@ -352,11 +358,12 @@ function mixView(){
   return `<section class="surface"><div class="row"><h2>Микшер</h2>${btn('clearSolo','Сбросить соло','soft')}</div>${toolbar()}<div id="lanes"></div></section>`
 }
 function mixerRow(t){
+  const c=Studio.read(scene(),t.id);
   return `<div data-track="${t.id}" class="mixerRow ${chosen.has(t.id)?'selected':''}" style="--c:${color(t)}">
     <div class="row">${btn((selecting?'mark:':'edit:')+t.id,esc(t.name),'bare grow')}
-    ${btn('fx:'+t.id,'FX','soft')+btn('solo:'+t.id,'S','ico '+(solo.has(t.id)?'on':''),'Соло '+t.name)+
+    ${btn('fx:'+t.id,'FX',activeLines(c)?'on':'soft')+btn('solo:'+t.id,'S','ico '+(solo.has(t.id)?'on':''),'Соло '+t.name)+
       ib('mute:'+t.id,t.mute?'mute':'speaker','Звук '+t.name,t.mute?'danger':'')}</div>
-    ${slider('gain',t.gain,0,125,'Уровень',t.id)}</div>`
+    ${c.lanes?.gain?.on?laneControl(t,'gain',FX.targets(t).get('gain')):slider('gain',t.gain,0,125,'Уровень',t.id)}</div>`
 }
 function sceneView(live){
   const current=scene(),i=d.scenes.indexOf(current);
@@ -399,13 +406,17 @@ function paint(){
     $('#position').textContent=playing?'Такт '+(Math.floor(p/32)+1)+' / '+scene().bars:starting?'Запуск…':'Остановлено';
     $('#progress').value=playing?p:0
   }
+  if(!playing&&page==='edit'&&panel==='fx')paintReduction(0);
   if(page==='edit'&&panel==='part')paintPart();
+  if(motion)motionClock();
+  if(readouts.length)updateReadouts();
 }
 function draw(){
   header();dock();
   $('#work').innerHTML=page==='tracks'?arrange():page==='mix'?mixView():page==='edit'?editor():sceneView(page==='live');
   $('#side').innerHTML=page==='edit'?editorTools():shortcuts();
-  if($('#lanes'))drawList();
+  if(node||fallback)send({type:'watch',id:page==='edit'&&panel==='fx'?tid:null});
+  if($('#lanes'))drawList();else bindReadouts();
   const grid=$('#gridScroll');
   if(grid){
     if(gridTop===null){
@@ -516,6 +527,14 @@ function navigate(value){
   }
 }
 function action(cmd,id,arg,el,e){
+  if(cmd.startsWith('fx')&&cmd!=='fx')return fxPanel(cmd,id,arg);
+  if(cmd==='laneEdit'){
+    if(page==='mix')enter(id,Math.floor(Math.max(0,step)/32),'fx');
+    return openMotion(arg)
+  }
+  if(cmd==='motion')return openMotion(id);
+  if(cmd==='line')return motionAction(id);
+  if(cmd==='close'&&motion)return endMotion(false);
   const ids=new Set([tid]);
   switch(cmd){
     case 'project':showProject();break;
