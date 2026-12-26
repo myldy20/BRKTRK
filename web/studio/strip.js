@@ -1,0 +1,155 @@
+// SPDX-License-Identifier: GPL-3.0-only
+'use strict';
+// Signal processing shared by the AudioWorklet and the fallback renderer.
+// Control-rate updates calculate the expensive coefficients. Audio-rate
+// smoothing keeps knob moves, scene changes and bypass switches continuous.
+globalThis.StudioStrip=(()=>{
+  const tau=Math.PI*2;
+  const pole=(hz,sr)=>1-Math.exp(-tau*Math.min(sr*.45,hz)/sr);
+  const factor=db=>10**(db/20);
+  const times=[.25,.5,.75,1,1.5,2,3,4];
+  const delay=(ring,i,lag)=>{
+    let x=i-lag;if(x<0)x+=ring.length;
+    const a=Math.floor(x),b=a+1===ring.length?0:a+1;
+    return ring[a]+(ring[b]-ring[a])*(x-a);
+  };
+  class Unit{
+    constructor(u,sr,k,enabled){
+      this.id=u.id;this.type=u.type;this.sr=sr;this.k=k;
+      this.a=this.b=this.c=this.d=this.l=this.r=this.phase=this.index=this.hold=0;
+      this.p0=pole(220,sr);this.p1=pole(3000,sr);
+      this.configure(u,enabled);
+      this.x=this.tx;this.y=this.ty;this.z=this.tz;this.mix=this.target;
+    }
+    configure(u,enabled){
+      this.on=u.on&&enabled;
+      this.values={...u.params};
+      this.update();
+    }
+    update(){
+      const p=this.values,sr=this.sr;
+      this.target=!this.on?0:p.mix===undefined?1:p.mix*.01;
+      this.ty=this.tz=0;
+      switch(this.type){
+        case 'low':this.tx=pole(45*440**(p.freq*.01),sr);break;
+        case 'high':this.tx=pole(20*200**(p.freq*.01),sr);break;
+        case 'drive':this.tx=p.amount*.075;break;
+        case 'eq':
+          this.tx=factor((p.low-50)*.24);this.ty=factor((p.mid-50)*.24);this.tz=factor((p.high-50)*.24);break;
+        case 'comp':
+          this.tx=factor(-48+.48*p.threshold);this.ty=1/(1+p.ratio*.1)-1;this.tz=factor(p.makeup*.12);
+          this.attack=1-Math.exp(-1000/((1+p.attack*.6)*sr));
+          this.release=1-Math.exp(-1000/((20+p.release*6)*sr));break;
+        case 'chorus':
+          this.tx=tau*.06*60**(p.rate*.01)/sr;this.ty=p.width*.00006*sr;break;
+        case 'crush':
+          this.tx=2**(1+Math.round(p.bits*.14));this.hop=1+Math.round(p.hold*.31);break;
+        case 'trem':
+          this.tx=1/times[Math.round(p.rate*.07)];this.ty=p.depth*.01;this.tz=p.shape*.05;break;
+      }
+    }
+    process(l,r,bpm){
+      const k=this.k;
+      this.mix+=(this.target-this.mix)*k;
+      if(!this.target&&this.mix<.00001){
+        if(this.mix){this.clear();this.mix=0}
+        this.l=l;this.r=r;return
+      }
+      const x=this.x+=(this.tx-this.x)*k;
+      const y=this.y+=(this.ty-this.y)*k;
+      const z=this.z+=(this.tz-this.z)*k;
+      let a=l,b=r;
+      switch(this.type){
+        case 'low':case 'high':
+          this.a+=x*(l-this.a);this.b+=x*(r-this.b);
+          a=this.type==='low'?this.a:l-this.a;b=this.type==='low'?this.b:r-this.b;
+          break;
+        case 'drive':
+          if(x>.001){a=l*(1+x)/(1+x*Math.abs(l));b=r*(1+x)/(1+x*Math.abs(r))}
+          break;
+        case 'eq':
+          this.a+=this.p0*(l-this.a);this.b+=this.p0*(r-this.b);
+          this.c+=this.p1*(l-this.c);this.d+=this.p1*(r-this.d);
+          a=this.a*x+(this.c-this.a)*y+(l-this.c)*z;
+          b=this.b*x+(this.d-this.b)*y+(r-this.d)*z;break;
+        case 'comp':{
+          // Linked detector, shared gain for both channels.
+          const peak=Math.max(Math.abs(l),Math.abs(r));
+          this.a+=(peak-this.a)*(peak>this.a?this.attack:this.release);
+          const g=z*(this.a>x?(this.a/x)**y:1);
+          a=l*g;b=r*g;break
+        }
+        case 'chorus':{
+          // Allocate on first signal. A silent lane consumes no delay memory.
+          if(!this.left){
+            const n=Math.ceil(this.sr*.03);
+            this.left=new Float32Array(n);this.right=new Float32Array(n);
+          }
+          const i=this.index,center=.014*this.sr;
+          this.left[i]=l;this.right[i]=r;
+          a=delay(this.left,i,center+y*Math.sin(this.phase));
+          b=delay(this.right,i,center+y*Math.cos(this.phase));
+          if(++this.index>=this.left.length)this.index=0;
+          this.phase+=x;if(this.phase>=tau)this.phase-=tau;
+          break
+        }
+        case 'crush':
+          if(this.hold--<=0){
+            this.a=Math.round(l*this.tx)/this.tx;this.b=Math.round(r*this.tx)/this.tx;
+            this.hold=this.hop-1;
+          }
+          a=this.a;b=this.b;break;
+        case 'trem':{
+          const cos=Math.cos(this.phase);
+          const level=1-y*.5*(1-cos*(1+z)/(1+z*Math.abs(cos)));
+          a=l*level;b=r*level;
+          this.phase+=tau*bpm*x/(60*this.sr);if(this.phase>=tau)this.phase-=tau;
+          break
+        }
+      }
+      this.l=l+(a-l)*this.mix;this.r=r+(b-r)*this.mix;
+    }
+    clear(){
+      this.a=this.b=this.c=this.d=this.phase=this.hold=this.index=0;
+      if(this.left){this.left.fill(0);this.right.fill(0)}
+    }
+  }
+  class Strip{
+    constructor(t,sr){
+      this.sr=sr;this.k=1-Math.exp(-1/(sr*.004));
+      this.units=[];this.slots=new Map();this.l=this.r=0;
+      this.configure(t);
+      this.echo=t.echo;this.room=t.room;this.duck=t.duck;this.release=t.release;
+    }
+    configure(t){
+      this.values={gain:t.gain,pan:t.pan,echo:t.echo,room:t.room,duck:t.duck,release:t.release};
+      const old=this.slots;
+      this.units=StudioFX.units(t).map(u=>{
+        const prev=old.get(u.id);
+        if(!prev||prev.type!==u.type)return new Unit(u,this.sr,this.k,!t.fxOff);
+        prev.configure(u,!t.fxOff);return prev;
+      });
+      this.slots=new Map(this.units.map(u=>[u.id,u]));
+      this.tail=Math.ceil(this.sr*(.06+.024*this.units.filter(u=>u.type==='chorus'&&u.on).length));
+    }
+    set(key,value){
+      const dot=key.indexOf('.');
+      if(dot<0){this.values[key]=value;return}
+      const slot=this.slots.get(key.slice(0,dot));
+      if(!slot)return;
+      const k=key.slice(dot+1);
+      if(slot.values[k]!==value){slot.values[k]=value;slot.update()}
+    }
+    process(l,r,bpm){
+      const v=this.values,k=this.k;
+      this.echo+=(v.echo-this.echo)*k;this.room+=(v.room-this.room)*k;
+      this.duck+=(v.duck-this.duck)*k;this.release+=(v.release-this.release)*k;
+      for(let i=0;i<this.units.length;i++){
+        const u=this.units[i];u.process(l,r,bpm);l=u.l;r=u.r;
+      }
+      this.l=l;this.r=r;
+    }
+    clear(){for(const u of this.units)u.clear()}
+  }
+  return Strip;
+})();

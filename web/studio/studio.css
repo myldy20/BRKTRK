@@ -193,3 +193,104 @@ form{display:grid;gap:14px}
 .importLane:has(input:not(:checked)) span{opacity:.6}
 .recBar{margin:10px 0}
 .transport.armed{background:#ff9194;box-shadow:0 0 0 3px #ff919422}
+
+/* Studio inserts and the touch automation editor. */
+.fxRack{margin-top:13px}
+.fxHeading{margin:12px 0 8px}
+.fxHeading h3{flex:1;font-size:1.01rem}
+.fxHeading button,.fxActions button,.lineTools button,.shapeRow button,.motionBar button{font-size:.84rem;padding-inline:9px}
+.fxHeading .bare{font-size:.84rem;gap:7px}
+.fxRack .option{margin:6px 0}
+.inserts{display:grid;gap:5px}
+.insert{background:#1d2631;border:1px solid #2b3644;border-radius:12px;min-width:0}
+.insert.expanded{border-color:color-mix(in srgb,var(--c) 60%,var(--line));scroll-margin:95px 0 100px}
+.insertTitle,.insertName,.insertName span{display:flex;align-items:center;gap:8px}
+.insertTitle{gap:0}
+.insertName{background:transparent;flex:1;text-align:left;padding:0 12px 0 4px;min-height:47px}
+.insertName span{flex:1;font-size:.94rem}
+.insertName small{font-weight:550;font-size:.79rem}
+.insertTitle .fxIcon svg,.insertName span svg{color:var(--c)}
+.insertTitle .fxIcon:not(.lit) svg,.dry .fxIcon svg,.dry .insertName{color:#8693a4}
+.dry .insertName b{text-decoration:line-through}
+.insertBody{border-top:1px solid var(--line);padding:5px 8px 8px}
+.insertTools{display:flex;gap:5px;padding:5px 0 0;margin-top:5px;border-top:1px solid var(--line)}
+.insertTools .ico{background:#161e27;flex:1}
+.fxSlider{display:grid;grid-template-columns:minmax(0,1fr) 44px;align-items:center;min-height:46px;gap:5px}
+.fxSlider .slider{grid-template-columns:84px minmax(0,1fr) 74px;gap:8px}
+.fxSlider .slider output{white-space:nowrap}
+.fxSlider .ico{background:#26303d91}
+.fxSlider .ico.lit{background:#214439}
+.fxSlider .slider:has(+.lit) output{color:var(--mint)}
+.fxSlider .hasLane{outline:1px dashed #637082;outline-offset:-3px}
+.fxActions{margin:10px 0;padding-bottom:14px;border-bottom:1px solid var(--line);grid-template-columns:minmax(0,2fr) minmax(0,3fr)}
+.fxCards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.fxCard{min-height:85px;padding:12px;text-align:left;flex-direction:column;align-items:flex-start;gap:5px}
+.fxCard small{font-size:.79rem;font-weight:500}
+.fxCard b{color:var(--mint)}
+.motionEditor{--c:var(--mint);max-height:96dvh}
+.motionEditor section{padding:10px 14px 14px;gap:10px}
+.motionEditor .heading{padding:5px 10px 5px 15px}
+.motionEditor #title{font-size:1.06rem}
+.laneSelect .option{display:block;flex:1;min-width:0}
+.laneSelect .option span{display:none}
+.laneSelect select{text-overflow:ellipsis;font-size:.9rem}
+.laneSelect .ico{background:#243041}
+.motionBar b{font-size:.9rem;font-weight:650}
+.motionBar .ico,.fineEdit .ico{background:#222d39}
+.plotArea{color:var(--mint)}
+#plot{touch-action:none;user-select:none;-webkit-user-select:none;position:relative;height:clamp(120px,24dvh,242px);background-color:#0d141d;border-radius:10px;cursor:crosshair;overflow:hidden;
+ background-image:linear-gradient(90deg,#96aac622 1px,transparent 1px),linear-gradient(#96aac621 1px,transparent 1px);
+ background-size:25% 100%,100% 25%}
+#plot.muted{color:#8898b1}
+#plot svg,.columns{position:absolute;top:8px;left:0;height:calc(100% - 16px);width:100%;pointer-events:none;overflow:visible}
+.columns{display:grid;grid-template-columns:repeat(16,1fr)}
+.column{position:relative;min-width:0}
+.column:before{content:"";position:absolute;bottom:0;left:1px;right:1px;height:var(--v);background:currentColor;opacity:.12;border-radius:4px 4px 0 0}
+.column.point:before{opacity:.24}
+.column.point:after,.column.focus:after{content:"";position:absolute;left:50%;bottom:var(--v);transform:translate(-50%,50%);width:6px;height:6px;border-radius:50%;background:currentColor}
+.column.focus{background:#e0eef712}
+.column.focus:after{width:10px;height:10px;outline:2px solid #e8f2fc;box-shadow:0 1px 5px #071521;background:#193433;z-index:2}
+#motionNeedle{position:absolute;top:0;bottom:0;width:2px;background:#ffc96d;pointer-events:none}
+.beatMarks{display:grid;grid-template-columns:repeat(4,1fr);padding-top:4px;color:var(--dim);font-size:.72rem}
+.fineEdit,.fine{display:flex;align-items:center;gap:7px;min-width:0}
+.fine{flex:1;font-size:.8rem;white-space:nowrap}
+.fine input{flex:1;min-width:0}
+.fine output{width:67px}
+.shapeRow button{flex:1}
+.lineTools .soft{flex:1}
+.doneBar{position:sticky;bottom:0;background:var(--card);padding-block:6px;z-index:2}
+.motionEditor #motionHint{font-size:.78rem;min-height:32px}
+@media(max-width:550px){
+  .fxSlider .slider{grid-template-columns:73px minmax(0,1fr) 64px;gap:5px}
+  .fxSlider .slider span,.fxSlider .slider output{font-size:.79rem}
+  .insertBody{padding-inline:7px}
+  .fxHeading button,.fxActions button,.lineTools button,.shapeRow button,.motionBar button{padding-inline:5px;font-size:.8rem;gap:4px}
+  .fxActions,.motionBar,.shapeRow,.lineTools{gap:5px}
+}
+@media(max-height:740px){
+  .motionEditor section{gap:6px;padding:8px 10px}
+  .motionEditor #plot{height:clamp(110px,21dvh,154px)}
+}
+.reduction{display:flex;gap:10px;align-items:center}
+.reduction progress{accent-color:#ffc16f;min-width:0;flex:1;height:7px}
+.reduction output{min-width:67px;color:#ffc16f}
+.fxRack .option+.option{margin-top:9px}
+.identity small svg{vertical-align:middle;color:var(--c);margin-right:5px}
+.readout{display:grid;grid-template-columns:84px 1fr 74px;gap:8px;min-height:44px;background:transparent;color:var(--mint);text-align:left;font-size:.86rem;font-weight:550;padding:0}
+.readout output{color:var(--mint)}
+.moving{background:#303d4c;height:6px;border-radius:4px}
+.moving i{display:block;position:relative;height:100%;background:var(--mint);border-radius:4px}
+.moving i:after{content:"";position:absolute;top:-3px;right:-5px;width:12px;height:12px;border-radius:50%;background:var(--mint)}
+@media(max-width:550px){
+  .readout{grid-template-columns:73px 1fr 64px;gap:5px}
+  .readout,.readout output{font-size:.79rem}
+}
+.soundKnob .slider,.soundKnob .readout{grid-template-columns:100px minmax(0,1fr) 74px}
+.soundKnob .slider span,.soundKnob .readout span{overflow-wrap:normal;text-wrap:balance;letter-spacing:-.015em}
+@media(max-width:550px){
+  .soundKnob .slider,.soundKnob .readout{grid-template-columns:86px minmax(0,1fr) 62px}
+  .soundKnob .slider span,.soundKnob .readout span{font-size:.75rem;line-height:1.25}
+}
+.soundKnob .slider output,.soundKnob .readout output{white-space:normal;overflow-wrap:anywhere}
+.motionScope button{font-size:.81rem;min-height:39px;flex:1;padding:0 4px}
+.motionScope small{flex:.72}
