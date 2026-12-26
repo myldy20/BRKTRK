@@ -48,7 +48,7 @@ function effects(){
     const meta=FX.types[u.type],open=expandedFx===u.id;
     const values=Object.entries(meta.params);
     const first=values[0][0];
-    const summary=values[0][1][2](u.params[first]);
+    const summary=lanes[u.id+'.'+first]?.on?'Авто':values[0][1][2](u.params[first]);
     const hasLine=Object.keys(lanes).some(k=>k.startsWith(u.id+'.')&&lanes[k].on);
     return `<div class="insert ${open?'expanded':''} ${u.on&&!t.fxOff?'':'dry'}">
       <div class="insertTitle">

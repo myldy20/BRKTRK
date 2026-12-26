@@ -285,7 +285,12 @@ form{display:grid;gap:14px}
   .readout{grid-template-columns:73px 1fr 64px;gap:5px}
   .readout,.readout output{font-size:.79rem}
 }
-.soundKnob .slider span,.soundKnob .readout span{overflow-wrap:anywhere}
+.soundKnob .slider,.soundKnob .readout{grid-template-columns:100px minmax(0,1fr) 74px}
+.soundKnob .slider span,.soundKnob .readout span{overflow-wrap:normal;text-wrap:balance;letter-spacing:-.015em}
+@media(max-width:550px){
+  .soundKnob .slider,.soundKnob .readout{grid-template-columns:86px minmax(0,1fr) 62px}
+  .soundKnob .slider span,.soundKnob .readout span{font-size:.75rem;line-height:1.25}
+}
 .soundKnob .slider output,.soundKnob .readout output{white-space:normal;overflow-wrap:anywhere}
 .motionScope button{font-size:.81rem;min-height:39px;flex:1;padding:0 4px}
 .motionScope small{flex:.72}
