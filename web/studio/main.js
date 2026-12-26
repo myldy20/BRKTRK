@@ -32,7 +32,7 @@ const pitch=x=>['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'][
 let d=Studio.demo(),sid=d.scenes[0].id,tid=d.tracks[0].id,bar=0,page='tracks',panel='part';
 let selecting=false,filter='',chosen=new Set(),solo=new Set(),clipboard=null;
 let undos=[],redos=[],db,revision=0,serial=0,saved=false,dirty=false,noticeId,loadingFile=false,locked=false;
-let playing=false,starting=false,mode='loop',quant='bar',click=false,queued=null,step=-1;
+let playing=false,starting=null,mode='loop',quant='bar',click=false,queued=null,step=-1;
 let ctx,node,fallback,ticket=0,initializing,assetCache=new Map();
 let recording=false,take=null,blocks=[],elapsed=0;
 const scene=()=>d.scenes.find(s=>s.id===sid);
@@ -228,29 +228,37 @@ async function hear(id,p,v=107){
   }catch{say('Не удалось запустить звук')}
 }
 function stop(){
-  ticket++;playing=starting=false;queued=null;step=-1;send({type:'stop'});dock();paint()
+  const preparing=!!starting;
+  ticket++;playing=false;starting=null;queued=null;step=-1;send({type:'stop'});
+  if(preparing)draw();else{dock();paint()}
 }
 async function play(id=sid,first=bar,record=false){
-  const local=++ticket;starting=true;dock();
+  const local=++ticket;
+  starting={id,first,record};
+  if(page==='live')draw();else dock();
   try{
     await audio();if(local!==ticket)return;
-    starting=false;
-    if(!d.scenes.some(s=>s.id===id))return;
+    ({id,first,record}=starting);starting=null;
+    if(!d.scenes.some(s=>s.id===id)){draw();return}
     sid=id;bar=first;queued=null;step=-1;
     send({type:'mode',value:mode});send({type:'quant',value:quant});send({type:'click',value:click});
     if(record)recording=true;
     playing=true;send({type:'play',id,bar:first,ticket:local,record});draw();
-  }catch{starting=playing=false;dock();say('Нет звука. Проверь разрешение браузера и перезагрузи страницу.')}
+  }catch{
+    if(local!==ticket)return;
+    starting=null;playing=false;draw();say('Нет звука. Проверь разрешение браузера и перезагрузи страницу.')
+  }
 }
 function timecode(t){return Math.floor(t/60)+'·'+pad(t%60)}
 function capture(){
-  if(starting)return;
+  if(starting?.record)return;
   if(recording){send({type:'record',value:false});return}
   if(take){
     confirmAction('Записать заново?','Предыдущий дубль можно скачать до начала следующей записи.','retake','Новая запись');
     return
   }
   elapsed=0;blocks=[];
+  if(starting){starting.record=true;draw();return}
   if(!playing)play(sid,0,true);
   else{recording=true;send({type:'record',value:true});draw()}
 }
@@ -363,7 +371,7 @@ function sceneView(live){
         '<span>Смена сцены</span>'+btn('quant',quant==='bar'?'В такт':'В конце','soft')}</div>
     </div>
     <div class="row recBar">
-      ${btn('record',recording?'■ <span id="timer">'+timecode(elapsed)+'</span>':'● Запись WAV',recording?'danger':'soft')}
+      ${btn('record',starting?.record?'Подготовка…':recording?'■ <span id="timer">'+timecode(elapsed)+'</span>':'● Запись WAV',recording?'danger':'soft')}
       ${take?btn('wav','WAV ↓','on'):''}${btn('liveMix','Дорожки','soft')}
     </div>`:btn('start',ico('play')+'Играть с начала','full')}
     <div class="${live?'pads':'order'}">
@@ -388,7 +396,7 @@ function paint(){
   const p=Math.max(0,step);
   if($('#needle'))$('#needle').style.left=(playing?p/(scene().bars*32)*100:0)+'%';
   if($('#position')){
-    $('#position').textContent=playing?'Такт '+(Math.floor(p/32)+1)+' / '+scene().bars:'Остановлено';
+    $('#position').textContent=playing?'Такт '+(Math.floor(p/32)+1)+' / '+scene().bars:starting?'Запуск…':'Остановлено';
     $('#progress').value=playing?p:0
   }
   if(page==='edit'&&panel==='part')paintPart();
@@ -537,7 +545,14 @@ function action(cmd,id,arg,el,e){
     case 'start':stop();setMode('song');bar=0;play(d.scenes[0].id,0);break;
     case 'loop':setMode(mode==='song'?'loop':'song');draw();break;
     case 'quant':quant=quant==='bar'?'end':'bar';send({type:'quant',value:quant});draw();break;
-    case 'launch':if(!playing)play(id,0);else send({type:'cue',id:queued===id?null:id});break;
+    case 'launch':
+      // Until the audio clock starts, the pad selects the opening scene.
+      // Keep the same user gesture and any pending recording request.
+      if(starting){
+        starting.id=sid=id;starting.first=bar=0;draw();
+      }else if(!playing)play(id,0);
+      else send({type:'cue',id:queued===id?null:id});
+      break;
     case 'cancel':send({type:'cue',id:null});break;
     case 'playScene':stop();setMode('loop');play(id,0);break;
     case 'tempo':showTempo();break;

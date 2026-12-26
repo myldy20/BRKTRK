@@ -488,8 +488,12 @@
       }
       assert(ui.querySelectorAll(".lane").length===16, "Studio track count after batch copies");
       tap("page:live");tap("record");
+      // Two gestures before the audio context resumes must not cancel capture.
+      const nextPad=ui.querySelectorAll(".pad")[1].dataset.do;
+      tap(nextPad);
       for (let i=0;i<150 && !ui.querySelector("#progress")?.value;i++) await wait(50);
       assert(ui.querySelector("#progress")?.value>0, "Studio audio clock did not advance");
+      assert(ui.querySelector(".pad.current")?.dataset.do===nextPad, "Lost the opening pad selection");
       tap("play");
       for(let i=0;i<100 && !ui.querySelector('[data-do="wav"]');i++) await wait(40);
       assert(ui.querySelector('[data-do="wav"]'),"Studio did not finish live capture");
