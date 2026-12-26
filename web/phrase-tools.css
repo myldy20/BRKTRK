@@ -51,7 +51,7 @@
   display: grid;
   gap: 5px;
 }
-.pt-engines { grid-template-columns: repeat(auto-fit, minmax(20%, 1fr)); margin-top: 6px; }
+.pt-engines { grid-template-columns: repeat(5, minmax(0, 1fr)); margin-top: 6px; }
 #phraseTools .pt-engines button {
   --engine-accent: var(--cyan);
   display: grid;
@@ -68,6 +68,20 @@
 #phraseTools .pt-engines button[data-engine="brk-dev-fm"] { --engine-accent: #bc9dff; }
 #phraseTools .pt-engines button[data-engine="brk-modal"] { --engine-accent: var(--green); }
 #phraseTools .pt-engines button[data-engine="brk-bogie"] { --engine-accent: var(--amber); }
+#phraseTools .pt-engines button[data-engine="brk-bass"] { --engine-accent: #ff9784; }
+#phraseTools .pt-engines button[data-engine="brk-swarm"] { --engine-accent: #80b6fc; }
+#phraseTools .pt-engines button[data-engine="brk-phase"] { --engine-accent: #71e3d0; }
+#phraseTools .pt-engines button[data-engine="brk-vox"] { --engine-accent: #f7a3d4; }
+#phraseTools .pt-engines button[data-engine="brk-chip"] { --engine-accent: #bddc7e; }
+#phraseTools .pt-engines button[data-engine="brk-wire"] { --engine-accent: #edbd9f; }
+@container phrase (max-width: 415px) {
+  #phraseTools .pt-engines { gap: 4px; }
+  #phraseTools .pt-engines button { padding-inline: 1px; font-size: 12px; min-height: 52px; }
+  #phraseTools .pt-engines small { font-size: 9px; }
+}
+@container phrase (min-width: 1000px) {
+  .pt-engines { grid-template-columns: repeat(10, minmax(0, 1fr)); }
+}
 .pt-bar { grid-template-columns: 48px minmax(0, 1fr) 36px repeat(4, minmax(44px, 11%)); }
 #phraseTools .pt-track { color: var(--pink); text-overflow: clip; padding-inline: 4px; }
 #phraseTools [data-do="add"] { font-size: 18px; line-height: 1; }
@@ -121,8 +135,30 @@
 .pt-params strong { color: var(--pink); }
 .pt-params input { min-width: 0; flex: 1; margin: 0; accent-color: var(--cyan); height: 32px; }
 .pt-params output { color: var(--ink); min-width: 3.6ch; }
-.pt-actions { grid-template-columns: repeat(6, minmax(0, 1fr)) 1.65fr; }
+.pt-actions { grid-template-columns: repeat(8, minmax(0, 1fr)); }
 #phraseTools .pt-actions button { padding-inline: 2px; }
+#phraseTools :is([data-do="euclid"],[data-do="fill"]) { color: var(--green); border-color: #347364; }
+.pt-pattern, .pt-dials, .pt-submit { display: grid; gap: 6px; align-items: center; }
+.pt-pattern { grid-template-columns: repeat(16,minmax(0,1fr)); gap: 3px; padding-block: 4px 10px; }
+.pt-map, .pt-chord { display: grid; grid-template-columns: .8fr 1.7fr .8fr .8fr; gap: 5px; margin-top: 6px; }
+.pt-chord { grid-template-columns: 1fr .85fr 1.25fr 1fr; }
+#phraseTools .pt-chord select { padding-inline: 2px; }
+#phraseTools .pt-chord select:disabled { opacity: .45; }
+#phraseTools .pt-fold button { grid-column: auto / span 2 !important; }
+#phraseTools .pt-fold .pt-white { color: #132c3e; background: linear-gradient(#98becb,#dafffa); }
+#phraseTools .pt-fold .pt-lit { background: var(--pink); }
+#phraseTools [data-do="jam"][aria-pressed=true] { color: var(--green); }
+.pt-pattern i { display: grid; place-items: center; font: 700 10px monospace; color: #0b1620; background: #203448; height: 22px; border-radius: 3px; }
+.pt-pattern i:nth-child(4n+1) { border-left: 2px solid #91adbf; }
+.pt-pattern [data-pulse="hit"] { background: var(--green); }
+.pt-pattern [data-pulse="keep"] { background: #578296; }
+.pt-pattern [data-pulse="skip"] { background: var(--amber); }
+.pt-pattern [data-pulse="remove"] { color: var(--danger); border: 1px solid var(--danger); }
+.pt-dials { grid-template-columns: repeat(3, minmax(0,1fr)); gap: 14px; }
+.pt-dials label { color: var(--muted); }
+.pt-dials output { color: var(--cyan); float: right; }
+.pt-dials input { display: block; width: 100%; height: 32px; margin: 0; accent-color: var(--cyan); }
+.pt-submit { grid-template-columns: .7fr 1.4fr 1fr; text-align: center; color: var(--muted); margin-top: 6px; }
 #phraseTools [data-do="clear"] { color: var(--danger); }
 #instrumentInspector .preset-skip { color: var(--cyan); font-size: 20px; min-width: 32px; padding: 1px; }
 #instrumentInspector .a4b-preset-row { gap: 4px; flex-wrap: wrap; }
@@ -139,7 +175,6 @@
   .pt-steps { grid-template-columns: repeat(8, minmax(0, 1fr)); }
   #phraseTools .pt-steps button { min-height: 42px; }
   .pt-actions { grid-template-columns: repeat(4, 1fr); }
-  .pt-actions button:last-child { grid-column: span 2; }
   .pt-params { grid-template-columns: auto 1fr; gap: 0 8px; }
   .pt-params strong { grid-row: span 2; }
   .pt-params label { grid-column: 2; }
@@ -156,6 +191,10 @@
   #phraseTools :is(button,select), #instrumentInspector .preset-skip { min-height: 40px; }
   .pt-keys { height: 80px; }
   #phraseTools .pt-actions button { min-height: 33px; }
+  .pt-keys.pt-fold { height: 57px; }
+  .pt-pattern { padding-block: 2px 7px; }
+  #phraseTools .pt-keys { max-height: 72px; }
+  #phraseTools .pt-map :is(select,button), #phraseTools .pt-chord select { min-height: 35px; }
 }
 @media (min-width:761px) {
   #appShell > .command-bar { grid-template-columns: minmax(72px,auto) auto minmax(0,1fr) auto auto auto; gap: 8px; }

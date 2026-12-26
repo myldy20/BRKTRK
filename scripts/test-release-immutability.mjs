@@ -17,10 +17,16 @@ function check(base) {
 try {
   git('init', '-q'); git('config', 'user.name', 'CI test'); git('config', 'user.email', 'ci-test@example.invalid');
   mkdirSync(dirname(path), { recursive: true });
+  const pins = join(tmp, 'engines/performance/pins.json');
+  mkdirSync(dirname(pins), { recursive: true });
+  writeFileSync(pins, JSON.stringify({ one: 'a'.repeat(64) }));
   writeFileSync(path, 'old bytes'); writeFileSync(lockPath, lock([release]));
   git('add', '.'); git('commit', '-qm', 'old release');
   const base = git('rev-parse', 'HEAD');
   assert.equal(check(base).status, 0);
+  writeFileSync(pins, JSON.stringify({ one: 'd'.repeat(64) }));
+  assert.notEqual(check(base).status, 0, 'rewriting a performance digest must fail');
+  writeFileSync(pins, JSON.stringify({ one: 'a'.repeat(64), two: 'c'.repeat(64) }));
   const next = { entry: { ...release.entry, version: '2', packageSha256: 'c'.repeat(64) }, sourceCommit: 'd'.repeat(40) };
   writeFileSync(lockPath, lock([release, next]));
   writeFileSync(join(dirname(path), '2.tar.gz'), 'new bytes');

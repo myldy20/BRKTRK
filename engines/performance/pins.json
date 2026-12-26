@@ -1,0 +1,8 @@
+{
+  "design.myldy.brk-bass/brk-bass@1.0.0:stable": "d3377b06120ec78bfef469e44c9f5c9589c31bfb3df136144de2c2dcca6488a7",
+  "design.myldy.brk-swarm/brk-swarm@1.0.0:stable": "3c18335a6ab1385703eff7d8cb4571066c9111b3410e5b59a5fc61382f6bbf1e",
+  "design.myldy.brk-phase/brk-phase@1.0.0:stable": "94f29c00196a5a638262d4d11a8ff30550f36036bbde9e766956bc5d729eca74",
+  "design.myldy.brk-vox/brk-vox@1.0.0:stable": "6b6cfc1d71d81b66d50fe617855f224bcde57716946b63dfe02af938dc798d1b",
+  "design.myldy.brk-chip/brk-chip@1.0.0:stable": "f73c7f85e456bfc3d3c62ade01b1c8b85a15f4f7e41f14f664b2155dd77d884b",
+  "design.myldy.brk-wire/brk-wire@1.0.0:stable": "b5c001483333b7f8d36d433f3f95bb891ceb2f286e8b2c432677bf8790a547b7"
+}

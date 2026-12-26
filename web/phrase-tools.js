@@ -4,6 +4,67 @@
   "use strict";
   const codes = ["KeyQ", "Digit2", "KeyW", "Digit3", "KeyE", "KeyR", "Digit5",
     "KeyT", "Digit6", "KeyY", "Digit7", "KeyU", "KeyI"];
+  // Scale keyboard adapted from SLOOP/FM-1 (scale_test.c) and chord
+  // intervals from ChooChooTracker (chord.cpp). See engines/performance/ORIGINS.md.
+  const noteLabels = ["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"];
+  const scales = {
+    "CHROMATIC": null, "MAJOR": [0,2,4,5,7,9,11], "MINOR": [0,2,3,5,7,8,10],
+    "DORIAN": [0,2,3,5,7,9,10], "MIXOLYDIAN": [0,2,4,5,7,9,10],
+    "MAJ PENTA": [0,2,4,7,9], "MIN PENTA": [0,3,5,7,10],
+    "HARM MIN": [0,2,3,5,7,8,11], "PHRYGIAN": [0,1,3,5,7,8,10],
+    "LYDIAN": [0,2,4,6,7,9,11], "LOCRIAN": [0,1,3,5,6,8,10],
+    "MEL MIN": [0,2,3,5,7,9,11], "BLUES": [0,3,5,6,7,10],
+    "WHOLE TONE": [0,2,4,6,8,10], "DIM H-W": [0,1,3,4,6,7,9,10], "DIM W-H": [0,2,3,5,6,8,9,11],
+  };
+  const chords = {
+    "SINGLE": [0], "MAJ": [0,4,7], "MIN": [0,3,7], "DIM": [0,3,6], "AUG": [0,4,8],
+    "SUS2": [0,2,7], "SUS4": [0,5,7], "POWER": [0,7], "MAJ7": [0,4,7,11],
+    "MIN7": [0,3,7,10], "DOM7": [0,4,7,10], "MIN7♭5": [0,3,6,10], "DIM7": [0,3,6,9],
+    "ADD9": [0,4,7,14], "MINADD9": [0,3,7,14], "MAJ9": [0,4,11,14], "MIN9": [0,3,10,14],
+  };
+  const whites = [0,2,4,5,7,9,11,12];
+  function keyOffset(index, scale, root) {
+    if (!scale) return index;
+    const degree = whites.indexOf(index);
+    if (degree < 0) return null;
+    return root + scale[degree % scale.length] + 12 * Math.floor(degree / scale.length);
+  }
+
+  // A Euclidean pulse train starts on the downbeat. Positive rotation delays
+  // every hit. Short periods repeat across the 16 rows of this phrase.
+  function euclid(rows, note, slot, {
+    hits, period, rotate, replace = false, chord = "SINGLE", order = "UP",
+  }) {
+    if (![note, slot, hits, period, rotate].every(Number.isInteger)
+        || note < 0 || note > 127 || slot < 0 || slot > 255
+        || period < 1 || period > rows.length || hits < 1 || hits > period) {
+      throw Error("INVALID RHYTHM");
+    }
+    if (!Object.hasOwn(chords, chord) || !["UP","DOWN","BOUNCE"].includes(order)) throw Error("INVALID ARP");
+    const intervals = chords[chord].slice();
+    if (order === "DOWN") intervals.reverse();
+    if (order === "BOUNCE") intervals.push(...intervals.slice(1, -1).reverse());
+    const next = structuredClone(rows);
+    let cursor = 0;
+    const mask = next.map((row, i) => {
+      const step = ((i - rotate) % period + period) % period;
+      const pulse = (step * hits) % period < hits;
+      // Ignore rows assigned to a different instrument and protect automation,
+      // even on an explicit rewrite. Conflict rows don't consume an arp note.
+      if ((!replace && row.note !== -1) || (row.instrument !== -1 && row.instrument !== slot)
+          || row.parameterEvents?.length) return pulse ? "skip" : "keep";
+      if (!pulse) {
+        if (row.note === -1) return "rest";
+        row.note = -1;
+        return "remove";
+      }
+      row.note = note + intervals[cursor++ % intervals.length];
+      if (row.note > 127) throw Error("ARP TOO HIGH · LOWER ROOT");
+      row.instrument = slot;
+      return "hit";
+    });
+    return { next, mask };
+  }
   function changeRows(rows, action, index, slot) {
     const next = structuredClone(rows);
     const current = next[index];
@@ -46,7 +107,7 @@
     }
     return next;
   }
-  if (typeof module !== "undefined" && module.exports) module.exports = { changeRows, codes };
+  if (typeof module !== "undefined" && module.exports) module.exports = { changeRows, codes, euclid, keyOffset, scales, chords };
   if (typeof document === "undefined") return;
 
   const { project, navigation } = globalThis.BRKTRKStores;
@@ -89,7 +150,13 @@
           <button type="button" data-do="erase" title="Remove note (Delete)">ERASE</button>
           <button type="button" data-do="all" aria-label="Play all tracks in Song mode" title="Use SONG for all tracks, press again for AUTO">ALL</button>
         </div>
-        <div class="pt-keys" aria-label="Write notes"></div>
+        <div class="pt-map">
+          <select aria-label="Scale root"></select>
+          <select aria-label="Keyboard scale"></select>
+          <button type="button" data-do="write" title="Enter notes in the phrase">WRITE</button>
+          <button type="button" data-do="jam" title="Audition keys while stopped without writing notes">JAM</button>
+        </div>
+        <div class="pt-keys" aria-label="Note keyboard"></div>
         <div class="pt-steps" aria-label="Toggle steps" hidden></div>
         <div class="pt-tools" hidden>
           <div class="pt-params">
@@ -104,7 +171,29 @@
             <button type="button" data-do="right" title="Rotate all rows right">ROT →</button>
             <button type="button" data-do="down" title="Transpose phrase down a semitone">−1 ST</button>
             <button type="button" data-do="up" title="Transpose phrase up a semitone">+1 ST</button>
-            <button type="button" data-do="clear" title="Remove notes and offs in this phrase. Preserve all other fields.">CLEAR NOTES</button>
+            <button type="button" data-do="euclid" title="Distribute hits evenly on free steps">EUCLID</button>
+            <button type="button" data-do="clear" title="Remove notes and offs in this phrase. Preserve all other fields.">CLEAR</button>
+          </div>
+        </div>
+        <div class="pt-euclid" hidden>
+          <div class="pt-pattern" role="img"></div>
+          <div class="pt-dials">
+            <label>HITS <output></output><input aria-label="Euclidean hits" type="range" min="1" max="16" value="5"></label>
+            <label>CYCLE <output></output><input aria-label="Cycle length" type="range" min="1" max="16" value="16"></label>
+            <label>SHIFT <output></output><input aria-label="Rotate hits" type="range" min="0" max="15" value="0"></label>
+          </div>
+          <div class="pt-chord">
+            <select aria-label="Write mode" title="Protect notes or rewrite this sound">
+              <option value="free">ADD</option><option value="replace">REWRITE</option>
+            </select>
+            <select aria-label="Arpeggio root"></select>
+            <select aria-label="Chord shape"></select>
+            <select aria-label="Arpeggio order"><option>UP</option><option>DOWN</option><option>BOUNCE</option></select>
+          </div>
+          <div class="pt-submit">
+            <button type="button" data-do="back">BACK</button>
+            <span role="status"></span>
+            <button type="button" data-do="fill" title="Fill only free steps"></button>
           </div>
         </div>
       </div>
@@ -117,7 +206,58 @@
   let trackStamp = "";
   const engines = find(".pt-engines");
   const message = find(".pt-message");
-  const [velocity, chance] = shelf.querySelectorAll("input");
+  const [velocity, chance] = shelf.querySelectorAll(".pt-params input");
+  const [hits, cycle, shift] = shelf.querySelectorAll(".pt-dials input");
+  const pattern = find(".pt-pattern");
+  const dots = Array.from({ length: PHRASE_ROWS }, () => pattern.appendChild(document.createElement("i")));
+  const [writeMode, arpRoot, shape, direction] = shelf.querySelectorAll(".pt-chord select");
+  const [root, scale] = shelf.querySelectorAll(".pt-map select");
+  noteLabels.forEach((name, i) => root.add(new Option(name, i)));
+  for (const name of Object.keys(scales)) scale.add(new Option(name, name));
+  for (let i = 0; i <= 127; i++) arpRoot.add(new Option(noteName(i), i));
+  for (const name of Object.keys(chords)) shape.add(new Option(name, name));
+  const settings = () => ({
+    hits: +hits.value, period: +cycle.value, rotate: +shift.value,
+    replace: writeMode.value === "replace", chord: shape.value, order: direction.value,
+  });
+  for (const menu of [writeMode, arpRoot, shape, direction, root, scale]) {
+    menu.addEventListener("change", () => {
+      if (menu === scale || menu === root) pitchClass = offset(0);
+      menu.blur();
+      refresh();
+    });
+  }
+  function drawRhythm(rows) {
+    hits.max = cycle.value;
+    shift.max = String(Number(cycle.value) - 1);
+    for (const input of [hits, cycle, shift]) input.previousElementSibling.textContent = input.value;
+    direction.disabled = shape.value === "SINGLE";
+    let result;
+    try { result = euclid(rows, +arpRoot.value, selected(), settings()); }
+    catch (error) {
+      for (const dot of dots) { dot.dataset.pulse = "rest"; dot.textContent = ""; }
+      pattern.setAttribute("aria-label", error.message);
+      find(".pt-submit span").textContent = error.message;
+      action("fill").textContent = "APPLY";
+      action("fill").disabled = true;
+      return;
+    }
+    const { mask, next } = result;
+    for (const [i, dot] of dots.entries()) {
+      dot.dataset.pulse = mask[i];
+      dot.textContent = mask[i] === "hit" ? noteLabels[next[i].note % 12] : mask[i] === "remove" ? "×" : "";
+      dot.title = hex(i) + " · " + mask[i] + (next[i].note >= 0 ? " " + noteName(next[i].note) : "");
+    }
+    const count = mask.filter(x => x === "hit").length;
+    const skipped = mask.filter(x => x === "skip").length;
+    const rewrite = writeMode.value === "replace";
+    const info = skipped ? `${skipped} OCCUPIED` : rewrite ? "REWRITE NOTES + OFF" : "FREE STEPS ONLY";
+    pattern.setAttribute("aria-label", dots.map(dot => dot.title).join(", "));
+    find(".pt-submit span").textContent = info;
+    action("fill").textContent = `${rewrite ? "SET" : "ADD"} ${count} ${count === 1 ? "HIT" : "HITS"}`;
+    action("fill").disabled = !count;
+  }
+  for (const input of [hits, cycle, shift]) input.addEventListener("input", () => drawRhythm(phrase(state.phrase, false)));
   const pool = () => project.getState().instrumentPool;
   const needsInstrument = () => !Object.keys(pool()).length;
   const selected = () => Number(selector.value);
@@ -126,6 +266,8 @@
   const compact = () => matchMedia("(max-width:760px), (max-height:680px)").matches;
   let mode = compact() ? "" : "keys";
   let adding = false, busy = false, catalogToken = 0, pitchClass = 0, previousPool = "";
+  let jam = false;
+  const offset = index => keyOffset(index, mode === "keys" ? scales[scale.value] : null, +root.value);
   const pitch = () => Math.min(127, (entry.getPreparedEntry().octave + 1) * 12 + pitchClass);
   const readyForEdit = () => globalThis.BRKTRKInputSafety?.finalizeAllContinuousGestures("phrase-tools")?.ok !== false;
 
@@ -135,7 +277,7 @@
     key.dataset.pitchIndex = String(index);
     const shortcut = document.createElement("kbd");
     shortcut.textContent = code.at(-1);
-    key.append(["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B", "C"][index], shortcut);
+    key.append(noteLabels[index % 12], shortcut);
     key.className = code.startsWith("Digit") ? "pt-black" : "pt-white";
     key.style.gridColumn = String([1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12, 13, 15][index]) + " / span 2";
     find(".pt-keys").append(key);
@@ -153,8 +295,14 @@
   const soundTypes = {
     "brk-dev-poly": ["POLY", "Analog"],
     "brk-dev-fm": ["FM", "Digital"],
-    "brk-modal": ["MODAL", "Resonator"],
+    "brk-modal": ["MODAL", "Mallets"],
     "brk-bogie": ["BOGIE", "Drums"],
+    "brk-bass": ["808", "Sub bass"],
+    "brk-swarm": ["SWARM", "Unison"],
+    "brk-phase": ["PHASE", "PD + ring"],
+    "brk-vox": ["VOX", "Vowels"],
+    "brk-chip": ["CHIP", "Lo-fi"],
+    "brk-wire": ["WIRE", "Pluck"],
   };
   function freeSlot() {
     const excluded = fields.inboundReferenceIds({ model: project.getState() }, "instrument");
@@ -284,25 +432,35 @@
     find(".pt-unassigned span").textContent = `${missing} NOTE${missing === 1 ? "" : "S"} WITHOUT SOUND`;
     action("assign").textContent = `ASSIGN ${hex(selected())}`;
     for (const tab of shelf.querySelectorAll("[data-mode]")) {
-      tab.setAttribute("aria-pressed", String(tab.dataset.mode === mode));
+      tab.setAttribute("aria-pressed", String(tab.dataset.mode === (mode === "euclid" ? "tools" : mode)));
     }
     find(".pt-body").hidden = !mode;
     if (!mode) return;
-    find(".pt-input").hidden = mode === "tools";
-    for (const section of ["keys", "steps", "tools"]) find(".pt-" + section).hidden = section !== mode;
+    find(".pt-map").hidden = mode !== "keys";
+    find(".pt-input").hidden = mode === "tools" || mode === "euclid";
+    for (const section of ["keys", "steps", "tools", "euclid"]) find(".pt-" + section).hidden = section !== mode;
     const { octave, editStep } = entry.getPreparedEntry();
     action("preview").textContent = `▶ ${noteName(pitch())}`;
     action("advance").textContent = `STEP ${editStep}`;
     action("all").setAttribute("aria-pressed", String(state.p35?.scopeLocked && state.p35.lockedScope === "song"));
     action("oct-down").disabled = octave <= -1;
     action("oct-up").disabled = octave >= 9;
+    for (const cmd of ["off","erase","advance"]) action(cmd).disabled = jam && mode === "keys";
     if (mode === "keys") {
+      action("write").setAttribute("aria-pressed", String(!jam));
+      action("jam").setAttribute("aria-pressed", String(jam));
+      root.disabled = !scales[scale.value];
+      find(".pt-keys").classList.toggle("pt-fold", !root.disabled);
       keys.forEach((key, i) => {
-        const note = (octave + 1) * 12 + i;
+        const keyPitch = offset(i);
+        key.hidden = keyPitch === null;
+        if (key.hidden) return;
+        const note = (octave + 1) * 12 + keyPitch;
+        key.firstChild.data = noteLabels[note % 12];
         key.disabled = note > 127;
         key.title = note > 127 ? "Out of range" : `${noteName(note)} · ${codes[i].at(-1)}`;
         key.setAttribute("aria-label", key.title);
-        key.classList.toggle("pt-lit", step.note === note);
+        key.classList.toggle("pt-lit", (jam ? pitch() : step.note) === note);
       });
     } else if (mode === "steps") {
       pads.forEach((pad, i) => {
@@ -316,6 +474,8 @@
         pad.style.setProperty("--pt-vel", `${Math.round(row.velocity / 127 * 100)}%`);
       });
       paintHead(state.playhead);
+    } else if (mode === "euclid") {
+      drawRhythm(rows);
     } else {
       find(".pt-params strong").textContent = `ROW ${hex(state.phraseRow)}`;
       drawSlider(velocity, step.velocity);
@@ -350,7 +510,7 @@
     });
     const result = await dispatch("note.write", { value, transaction, preview: value >= 0 && prepared.preview });
     if (result?.ok === false) return;
-    if (value >= 0) pitchClass = Math.max(0, Math.min(12, value - (prepared.octave + 1) * 12));
+    if (value >= 0) pitchClass = Math.max(0, value - (prepared.octave + 1) * 12);
     const next = Math.min(PHRASE_ROWS - 1, row + prepared.editStep);
     if (advance && next !== row && state.phrase === phraseId && state.phraseRow === row) {
       await dispatch("cursor.select", { pane: "phrase", row: next, col: 0, focus: true, transient: true });
@@ -363,12 +523,14 @@
     const id = state.phrase;
     const rows = Array.from({ length: PHRASE_ROWS }, (_, i) => project.phraseSteps.read(id, i));
     const slot = selected();
-    if (name === "assign" && !pool()[slot]) return;
+    if ((name === "assign" || name === "fill") && !pool()[slot]) return;
     if (name === "clear" && !confirm(`Clear all notes and note offs in Phrase ${hex(id)} everywhere it is used? FX, velocity and instruments will stay.`)) return;
-    const after = changeRows(rows, name, state.phraseRow, slot);
+    const after = name === "fill" ? euclid(rows, +arpRoot.value, slot, settings()).next
+      : changeRows(rows, name, state.phraseRow, slot);
     const result = project.phraseSteps.replaceRows(id, 0, after, {
       source: "phrase-tools", transaction: { kind: "phrase-tools", action: name, phraseId: id },
     });
+    if (name === "fill" && result.mutated) mode = "steps";
     setStatus(result.mutated ? `PHRASE ${hex(id)} · ${name.toUpperCase()}` : "NO CHANGE");
     refresh();
   }
@@ -377,7 +539,16 @@
     if (button.dataset.mode) {
       mode = mode === button.dataset.mode ? "" : button.dataset.mode;
     } else if (button.dataset.pitchIndex != null) {
-      await write((entry.getPreparedEntry().octave + 1) * 12 + Number(button.dataset.pitchIndex));
+      const keyPitch = offset(Number(button.dataset.pitchIndex));
+      const note = (entry.getPreparedEntry().octave + 1) * 12 + keyPitch;
+      if (keyPitch === null || note > 127) return;
+      if (jam && mode === "keys") {
+        pitchClass = keyPitch;
+        if (state.playing) setStatus("STOP TO AUDITION", "amber");
+        else void preview.play({ instrumentId: selected(), note });
+      } else {
+        await write(note);
+      }
     } else if (button.dataset.stepIndex != null) {
       const row = Number(button.dataset.stepIndex);
       const before = project.phraseSteps.read(state.phrase, row);
@@ -397,6 +568,14 @@
           await dispatch("note.octave", { delta: button.dataset.do === "oct-up" ? 1 : -1 });
           if (entry.getPreparedEntry().octave === 9) pitchClass = Math.min(pitchClass, 7);
           break;
+        case "write": jam = false; break;
+        case "jam": jam = true; break;
+        case "euclid":
+          arpRoot.value = String(pitch());
+          writeMode.value = "free";
+          mode = "euclid";
+          break;
+        case "back": mode = "tools"; break;
         case "add": adding = true; break;
         case "cancel": adding = false; break;
         case "sound":
@@ -475,7 +654,7 @@
     if (event.repeat) return;
     if (needsInstrument()) { showInstruments(); return; }
     const key = index >= 0 ? keys[index] : action(name);
-    if (index >= 0 && (entry.getPreparedEntry().octave + 1) * 12 + index > 127) return;
+    if (mode === "keys" && jam && (name === "erase" || name === "off")) return;
     void onAction(key).catch(report);
   });
 
@@ -489,6 +668,9 @@
     if (change.subtype === "file.replace") {
       entry.selectWriteInstrument(null);
       pitchClass = 0;
+      root.selectedIndex = scale.selectedIndex = shape.selectedIndex = direction.selectedIndex = writeMode.selectedIndex = 0;
+      if (mode === "euclid") mode = "tools";
+      jam = false;
       adding = false;
     }
     scheduleRefresh();
