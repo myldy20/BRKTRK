@@ -6,7 +6,11 @@ BRKTRK has two browser workspaces. [**Studio**](https://myldy20.github.io/BRKTRK
 
 [Open Studio](https://myldy20.github.io/BRKTRK/studio.html) · [Инструкция на русском](docs/STUDIO_RU.md)
 
-Start with the small demo or create a blank project. Add instruments as needed, select and copy groups across scenes, or tap a part to edit notes, synthesis and effects. Studio includes six performance synths, FM-4, Prism and Steel with 76 factory patches in total, plus two-operator FM, electronic and acoustic drum models and a sample instrument. Track count has no fixed slot limit. The renderer has a 64-voice budget and device resources determine real-world capacity.
+Start with the small demo or create a blank project. Add instruments as needed, select and copy groups across scenes, or tap a part to edit notes, synthesis and effects. Studio includes six performance synths, FM-4, Prism, Steel and 303 with 82 factory patches in total, plus two-operator FM, electronic and acoustic drum models and a sample instrument. Track count has no fixed slot limit. The renderer has a 64-voice budget and device resources determine real-world capacity.
+
+Tap a pitched part to write riffs. Each pad can capture a complete strum with individual note timing. Practise rebuilding a part in a copy of the scene, or switch to the note grid to edit individual voices.
+
+Open **Идеи** to audition instrument-specific phrases against the current scene. Keep the rhythm, pitches or first two beats and generate a different response. The monophonic 303 uses overlapping gates for slides and velocity for accents.
 
 Open **Дуэт** in Tracks to write a bass and drum part together or keep one player and arrange the other around it. Pick a riff, compare the original and the suggestion in the loop, then edit the new notes or launch both scenes live. The generator runs locally and can use timing relationships from other bars in the same project.
 

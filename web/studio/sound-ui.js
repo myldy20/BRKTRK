@@ -2,7 +2,7 @@
 'use strict';
 // Each surface edits the same patch. No parallel macro state or hidden copies.
 const axes={
-  steel:['mute','tone'],bass:['drive','tone'],swarm:['detune','tone'],chip:['grit','tone'],wire:['drive','tone'],
+  acid:['tone','resonance'],steel:['mute','tone'],bass:['drive','tone'],swarm:['detune','tone'],chip:['grit','tone'],wire:['drive','tone'],
   phase:['bend','ring'],vox:['vowel','buzz'],fm:['index','feedback'],
   fm4:['index','tone'],prism:['position','tone']
 };
@@ -83,6 +83,7 @@ function soundPanel(){
         role="group" aria-label="Площадка XY. Ниже два ползунка для точной настройки.">
         <span class="axisY">↑ ${esc(y.label)}</span><span class="axisX">${esc(x.label)} →</span>
         <i></i></div><small class="padHint">${esc(hint)}</small>${knob(x)+knob(y)}`;
+      if(id==='acid')body+=knob(at('sweep'))+'<small>В риффе включай акцент и слайд на отдельных шагах. Связанные ноты звучат без новой атаки.</small>';
       if(id==='steel')body+=knob(at('auto'))+'<small>Короткие ноты глушатся сильнее. В эффектах попробуй «Усилитель».</small>';
       if(id==='prism')body+=knob(at('table'));
       if(id==='fm4')body+=knob(at('algo'));

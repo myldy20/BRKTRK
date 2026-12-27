@@ -254,6 +254,21 @@ globalThis.StudioAudio = (() => {
           if(s?.slices[m.id])s.slices[m.id]=m.map;
           return
         }
+        case 'strum':{
+          if(this.playing)break;
+          this.selectScene(this.doc.scenes.find(s=>s.id===m.scene)||this.scene);
+          const c=this.channels.get(m.id);if(!c)break;
+          this.previewFx(c);
+          const scale=this.rate*60/(this.doc.bpm*480);
+          const first=Math.min(...m.notes.map(n=>n[6]||0));
+          for(const n of m.notes){
+            const gate=Math.min(this.rate*1.6,(n[7]||n[2]*60)*scale);
+            const wait=Math.round(((n[6]||0)-first)*scale);
+            if(!wait)this.hit(c,n,gate,true);
+            else this.pending.push({at:this.frames+wait,c,n,len:gate,hear:true});
+          }
+          return
+        }
         case 'hear':{
           if(m.scene&&!this.playing)this.selectScene(this.doc.scenes.find(s=>s.id===m.scene)||this.scene);
           const c=this.channels.get(m.id);
@@ -334,6 +349,7 @@ globalThis.StudioAudio = (() => {
     }
     free(i){
       const v=this.sounding[i];
+      if(v.c.mono===v)v.c.mono=null;
       if(v.synth){v.synth.choke();v.c.pool.push(v.synth)}
       if(v.acoustic)v.c.pool.push(v.acoustic);
       this.sounding[i]=this.sounding[this.sounding.length-1];this.sounding.pop();
@@ -347,6 +363,20 @@ globalThis.StudioAudio = (() => {
         else{c.gap=this.frames-c.last;c.last=this.frames;c.strength=n[3]/127}
       }
       if(!hear&&!c.enabled)return;
+      if(t.engine==='acid'){
+        const previous=c.mono;
+        if(previous&&previous.fade===Infinity&&previous.synth.stage){
+          const v=previous,a=v.synth;
+          if(!hear&&!v.hear&&v.age<v.gate&&a.stage!==4){
+            v.pitch=a.note=pitch;v.gate=gate;v.age=0;
+            v.vel=n[3]/127;a.tone.glide(v.vel);
+            a.control=0;
+            return v;
+          }
+          // Short crossfade on a detached strike, even if a release remains.
+          v.fade=Math.max(1,this.rate*.004);
+        }
+      }
       if(this.sounding.length>=maxVoices){
         let oldest=0;for(let i=1;i<this.sounding.length;i++)if(this.sounding[i].age>this.sounding[oldest].age)oldest=i;
         this.free(oldest);
@@ -354,6 +384,7 @@ globalThis.StudioAudio = (() => {
       const v={c,pitch,gate,vel:n[3]/127,age:0,ph:0,prev:0,hear,fade:Infinity,amp:1};
       if(BrkVoices[t.engine]){
         v.synth=c.getSynth();
+        if(t.engine==='acid')c.mono=v;
         v.synth.tone.velocity=v.vel;v.synth.tone.bpm=this.doc.bpm;
         if(t.engine==='steel'){
           v.synth.tone.seconds=gate/this.rate;
@@ -407,6 +438,7 @@ globalThis.StudioAudio = (() => {
       let l,r;
       if(v.synth){
         if(v.age>=v.gate&&v.synth.stage!==4)v.synth.noteOff();
+        if(c.t.engine==='acid')v.synth.velocity+=this.slew*(v.vel-v.synth.velocity);
         v.synth.render(1,this.outL,this.outR,0,0);
         if(!v.synth.stage)return false;
         l=this.outL[0];r=this.outR[0];
@@ -467,7 +499,7 @@ globalThis.StudioAudio = (() => {
         for(let j=this.pending.length-1;j>=0;j--){
           const e=this.pending[j];
           if(this.frames>=e.at){
-            this.hit(e.c,e.n,e.len,false);
+            this.hit(e.c,e.n,e.len,!!e.hear);
             this.pending[j]=this.pending[this.pending.length-1];this.pending.pop();
           }
         }

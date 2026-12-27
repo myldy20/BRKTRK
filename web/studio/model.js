@@ -6,6 +6,7 @@ globalThis.Studio = (() => {
   const engines = {
     kit: ['Ударные','Бочка, малый, хэты и томы',36],
     bass: ['808','Саб и скольжение',48],
+    acid: ['303','Кислотный бас, акценты и слайды',40],
     swarm: ['Swarm','Широкий унисон',48],
     phase: ['Phase','Фазовые искажения',60],
     steel: ['Steel','Электрогитара и бас с глушением',40],
@@ -55,7 +56,7 @@ globalThis.Studio = (() => {
     tracks:[],scenes:[{id:'s1',name:'Сцена 1',bars:1,clips:{}}],assets:{}});
   function patch(t,id,index=-1){
     const preset=spec(id)?.presets[index];
-    if(id!==t.engine){t.asset=null;t.base=engines[id][2]}
+    if(id!==t.engine){delete t.riffPads;t.asset=null;t.base=engines[id][2]}
     t.engine=id;t.preset=preset?index:-1;
     t.params=preset?{...preset.parameterSnapshot}:Object.fromEntries(parameters(id).map(p=>[p.id,p.defaultNormalized]));
     return t;
@@ -225,6 +226,15 @@ globalThis.Studio = (() => {
         names.add(key);
       }
     }
+    const badEvent=n=>!Array.isArray(n)||(n.length!==6&&n.length!==8)||
+             (n.length===8&&(!int(n[6],-30,59)||!int(n[7],1,122880)))||
+             !int(n[0],0,2047)||!int(n[1],0,127)||
+             !int(n[2],1,2048)||!int(n[3],1,127)||!int(n[4],0,100)||!int(n[5],1,4);
+    function validBank(bank){
+      return Array.isArray(bank)&&bank.length>0&&bank.length<=24&&bank.every(pad=>
+        Array.isArray(pad)&&pad.length>0&&pad.length<=16&&
+        pad.every(n=>!badEvent(n)&&n[0]===0)&&new Set(pad.map(n=>n[1])).size===pad.length);
+    }
     const ids=new Set();
     function take(id,prefix){
       if(typeof id!=='string'||!/^([tsa])[1-9]\d*$/.test(id)||id[0]!==prefix||Number(id.slice(1))>=d.next||ids.has(id))return false;
@@ -241,7 +251,7 @@ globalThis.Studio = (() => {
          typeof t.engine!=='string'||!Object.hasOwn(engines,t.engine)||!obj(t.params)||
          !int(t.preset,-1,(spec(t.engine)?.presets.length||0)-1)||
          !Object.entries(ranges).every(([k,range])=>int(t[k],...range))||
-         !validParams(t))return false;
+         !validParams(t)||t.riffPads!==undefined&&!validBank(t.riffPads))return false;
       if(t.engine==='sample'?(!ids.has(t.asset)||t.asset[0]!=='a'||t.params.start>=t.params.end):t.asset!==null)return false;
     }
     const tracks=new Map(d.tracks.map(t=>[t.id,t]));
@@ -258,10 +268,7 @@ globalThis.Studio = (() => {
           !int(c.sound.preset,-1,(spec(c.sound.engine)?.presets.length||0)-1)))return false;
         const keys=new Set();
         for(const n of c.notes){
-          if(!Array.isArray(n)||(n.length!==6&&n.length!==8)||
-             (n.length===8&&(!int(n[6],-30,59)||!int(n[7],1,122880)))||
-             !int(n[0],0,2047)||!int(n[1],0,127)||
-             !int(n[2],1,2048)||!int(n[3],1,127)||!int(n[4],0,100)||!int(n[5],1,4))return false;
+          if(badEvent(n))return false;
           if(c.slices&&(n[1]<60||n[1]>=60+c.slices.pads.length))return false;
           const key=c.slices?n[0]:n[0]*128+n[1];if(keys.has(key))return false;keys.add(key);
         }
