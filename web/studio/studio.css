@@ -399,3 +399,55 @@ form{display:grid;gap:14px}
 .livePlayer .grow{white-space:nowrap;overflow:hidden;display:block;text-overflow:ellipsis}
 .livePlayer .grow svg{display:inline-block;vertical-align:middle;margin-left:6px}
 @media(max-width:460px){.livePlayer{min-height:242px}}
+
+/* Rhythm section */
+.duoLaunch{background:#263448;color:#b8d3ff;min-height:44px}
+dialog.duet section{gap:11px;padding:13px 16px 0;grid-template-columns:minmax(0,1fr)}
+.duet .heading{padding:6px 10px 6px 16px}
+.duetPlayer{gap:5px}
+.duetPlayer button{flex:1;padding-inline:3px}
+.duetPanel{padding:12px 11px 4px;background:#0e141c;border:1px solid var(--line);border-radius:13px}
+#duetPlot{position:relative;display:grid;grid-template-columns:55px minmax(0,1fr);gap:4px 0;align-items:center}
+#duetPlot svg{width:100%;height:17px;
+  background:repeating-linear-gradient(to right,#273443 0 1px,transparent 1px 6.25%),
+  repeating-linear-gradient(to right,#36415366 0 25%,#1a212c 25% 50%)}
+#duetPlot small{font-size:.77rem}
+.duetRail{position:absolute;inset:0 0 0 55px;pointer-events:none}
+.duetRail i{position:absolute;width:2px;background:#fff;height:100%}
+#duetLegend{border-top:1px solid var(--line);margin-top:9px;min-height:33px}
+#duetLegend .row{gap:3px}
+#duetLegend .ico{width:40px;min-width:40px;min-height:40px}
+.duetChoices{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:7px}
+.duet label{display:block;min-width:0}
+.duet select{padding:8px 5px;text-overflow:ellipsis;font-size:.87rem;margin-top:3px}
+.duetRanges{display:grid;gap:3px}
+.duet .duetRange{display:grid;align-items:center;gap:9px;grid-template-columns:57px minmax(0,1fr) 62px;font-size:.84rem}
+.duetRange span:last-child{text-align:right}
+.duetVariants{padding:0 5px;border-radius:11px;background:#1c2633}
+.duetVariants b{font-size:.88rem;font-weight:600}
+.duetVariants button{color:#b8d3ff;min-height:44px;background:transparent}
+.duetVariants .ico{width:65px}
+#duetSetup{margin:-3px 0;min-width:0}
+#duetSetup summary{line-height:44px;cursor:pointer;color:var(--mint);font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#duetSetup[open]{display:grid;gap:8px}
+#duetSetup .pair,#duetSetup>small{margin:4px 0;display:grid}
+.duetReport{margin-top:-6px;overflow-wrap:anywhere}
+.duetApply{position:sticky;bottom:0;padding:5px 0 12px;background:var(--card)}
+.duetApply button{width:100%;min-height:47px}
+@media(max-width:430px){
+ .tools:has(.duoLaunch) .count{display:none}
+ .tools:has(.duoLaunch) .primary,.duoLaunch{padding-inline:9px}
+ .duet .duetChoices select{font-size:.82rem}
+}
+@media(max-width:370px){
+ .tools:has(.duoLaunch) button{font-size:.8rem;gap:4px;padding-inline:6px}
+ dialog.duet section{padding-inline:11px}
+ #duetLegend small{font-size:.75rem}
+}
+@media(max-height:770px){
+ dialog.duet{max-height:94dvh}
+ dialog.duet section{gap:7px;padding-top:9px}
+ .duetPanel{padding-top:8px}
+ #duetPlot{row-gap:2px}
+ .duetRanges{gap:0}
+}

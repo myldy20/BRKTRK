@@ -171,7 +171,7 @@ function clipDialog(){
 }
 function ideas(){
   const sources=d.tracks.filter(t=>t.id!==tid).sort((a,b)=>(b.engine==='kit')-(a.engine==='kit'));
-  popup('Идеи для такта',(current().notes.length?btn('slice:bounce',ico('wave')+' Снять такт в сэмплер'):'')+(!isKit()&&sources.length?`<h3>Подхватить ритм</h3>
+  popup('Идеи для такта',btn('duo',ico('wave')+' Дуэт · бас и ударные на всю сцену','on')+(current().notes.length?btn('slice:bounce',ico('wave')+' Снять такт в сэмплер'):'')+(!isKit()&&sources.length?`<h3>Подхватить ритм</h3>
     ${option('reference',sources[0].id,'По партии',sources.map(t=>[t.id,t.name]))}
     ${btn('follow','Подставить ноты','primary')}
     <p class="hint">Берём удары бочки или ритм выбранного инструмента. Твои ноты остаются на месте.</p>`:'')+
