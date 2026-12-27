@@ -540,6 +540,17 @@
       tap("play");
       for(let i=0;i<100 && !ui.querySelector('[data-do="wav"]');i++) await wait(40);
       assert(ui.querySelector('[data-do="wav"]'),"Studio did not finish live capture");
+      tap("page:tracks");tap("edit:t2");tap("tab:sound");
+      const kitMenu=ui.querySelector('[data-menu="p.shell"]');
+      assert(kitMenu?.value==="0","Existing kit must start electronic");
+      kitMenu.value="1";
+      kitMenu.dispatchEvent(new studio.contentWindow.Event("change",{bubbles:true}));
+      assert(ui.querySelector('[data-menu="p.shell"]').value==="1","Acoustic selection lost");
+      tap("page:tracks");tap("add");tap("create:steel:0");tap("cell:0:40");
+      tap("tab:sound");
+      assert(ui.querySelector('#soundPad')&&ui.querySelector('[data-key="p.auto"]'),"Steel mute controls missing");
+      tap("tab:fx");tap("fxAdd");tap("fxCreate:amp");
+      assert(ui.querySelector('[data-key="fx.u3.gain"]'),"Missing amplifier gain");
       studio.remove();
 
       result.dataset.diagnostics = JSON.stringify({

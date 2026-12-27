@@ -13,13 +13,60 @@ globalThis.StudioStrip=(()=>{
     const a=Math.floor(x),b=a+1===ring.length?0:a+1;
     return ring[a]+(ring[b]-ring[a])*(x-a);
   };
+  // One amp per side AFTER polyphonic summing. Tighten the low end
+  // before the nonlinear stages so that power chords intermodulate but
+  // the low string does not swamp the preamp.
+  const biasAtRest=Math.tanh(.145);
+  class Cabinet{
+    constructor(rate){
+      this.warm=pole(640,rate);this.dc=pole(47,rate);
+      // Damped low resonance of the speaker and enclosure.
+      const g=Math.tan(Math.PI*128/rate);
+      this.b0=1/(1+g*(g+.81));this.b1=g*this.b0;this.b2=g*this.b1;
+      this.thump=pole(540,rate);this.cone=pole(800,rate);this.air=pole(4500,rate);
+      this.clear();
+    }
+    clear(){
+      this.cap1=this.cap2=this.low=this.mid=this.last=this.sag=this.bias=this.bass=this.hi=this.lp=this.out=this.speaker=0;
+    }
+    process(input,gain,tight,tone){
+      this.low+=tight*(input-this.low);
+      const dry=input-this.low;
+      this.mid+=this.warm*(dry-this.mid);
+      const u=(dry+1.25*(dry-this.mid))*gain;
+      // Two drive samples per frame, then a DC blocker and a softer
+      // power stage. The first stage has a small asymmetric bias.
+      const a=.5*(this.last+u);
+      const first=.5*(Math.tanh(a+.145)+Math.tanh(u+.145))-biasAtRest;
+      this.last=u;
+      this.bias+=this.dc*(first-this.bias);
+      const pre=first-this.bias;
+      this.sag+=this.dc*.09*(Math.abs(pre)-this.sag);
+      const power=Math.tanh(pre*(1.65-.54*this.sag));
+      // Closed cabinet low resonance, presence shelf and three poles
+      // above the speaker passband.
+      this.bass+=this.thump*(power-this.bass);
+      this.hi+=this.cone*(power-this.hi);
+      this.speaker+=this.air*(power-this.speaker);
+      const drive=power-this.cap2;
+      const resonance=this.b0*this.cap1+this.b1*drive;
+      this.cap2+=2*(this.b1*this.cap1+this.b2*drive);
+      this.cap1=2*resonance-this.cap1;
+      const shaped=.58*power-.18*this.bass+1.22*(this.speaker-this.hi)+.65*resonance;
+      this.lp+=tone*(shaped-this.lp);
+      this.out+=tone*(this.lp-this.out);
+      return this.out;
+    }
+  }
   class Unit{
     constructor(u,sr,k,enabled){
       this.id=u.id;this.type=u.type;this.sr=sr;this.k=k;
       this.a=this.b=this.c=this.d=this.l=this.r=this.phase=this.index=this.hold=0;
       this.p0=pole(220,sr);this.p1=pole(3000,sr);
+      if(u.type==='amp'){this.ampL=new Cabinet(sr);this.ampR=new Cabinet(sr)}
       this.configure(u,enabled);
       this.x=this.tx;this.y=this.ty;this.z=this.tz;this.mix=this.target;
+      this.level=this.targetLevel;
     }
     configure(u,enabled){
       this.on=u.on&&enabled;
@@ -34,6 +81,10 @@ globalThis.StudioStrip=(()=>{
         case 'low':this.tx=pole(45*440**(p.freq*.01),sr);break;
         case 'high':this.tx=pole(20*200**(p.freq*.01),sr);break;
         case 'drive':this.tx=p.amount*.075;break;
+        case 'amp':
+          this.tx=1.15*23**(p.gain*.01);this.ty=pole(48*6.3**(p.tight*.01),sr);
+          this.tz=pole(1870*4.3**(p.tone*.01),sr);this.targetLevel=p.level*.009;
+          break;
         case 'eq':
           this.tx=factor((p.low-50)*.24);this.ty=factor((p.mid-50)*.24);this.tz=factor((p.high-50)*.24);break;
         case 'comp':
@@ -66,6 +117,10 @@ globalThis.StudioStrip=(()=>{
           break;
         case 'drive':
           if(x>.001){a=l*(1+x)/(1+x*Math.abs(l));b=r*(1+x)/(1+x*Math.abs(r))}
+          break;
+        case 'amp':
+          this.level+=k*(this.targetLevel-this.level);
+          a=this.level*this.ampL.process(l,x,y,z);b=this.level*this.ampR.process(r,x,y,z);
           break;
         case 'eq':
           this.a+=this.p0*(l-this.a);this.b+=this.p0*(r-this.b);
@@ -112,6 +167,7 @@ globalThis.StudioStrip=(()=>{
     clear(){
       this.a=this.b=this.c=this.d=this.phase=this.hold=this.index=0;
       if(this.left){this.left.fill(0);this.right.fill(0)}
+      if(this.ampL){this.ampL.clear();this.ampR.clear()}
     }
   }
   class Strip{

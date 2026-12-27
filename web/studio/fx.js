@@ -17,6 +17,8 @@ globalThis.StudioFX=(()=>{
       freq:['Частота',27,v=>hz(20*200**(v*.01))]}},
     drive:{name:'Драйв',info:'Мягкий перегруз',params:{
       amount:['Напор',35,pct]}},
+    amp:{name:'Усилитель',info:'Перегруз и гитарный кабинет',params:{
+      gain:['Гейн',48,pct],tight:['Срез низа',51,pct],tone:['Яркость',57,pct],level:['Выход',56,pct]}},
     eq:{name:'Эквалайзер',info:'Три полосы на 220 Гц и 3 кГц',params:{
       low:['Низ',50,v=>db(tone(v))],mid:['Середина',50,v=>db(tone(v))],high:['Верх',50,v=>db(tone(v))]}},
     comp:{name:'Компрессор',info:'Контроль пиков и атаки',params:{
@@ -46,7 +48,12 @@ globalThis.StudioFX=(()=>{
     ['Широкие клавиши','Срез низа → хорус → фильтр',[
       ['high',{freq:36}],['chorus',{rate:35,width:74,mix:47}],['low',{freq:89}]]],
     ['Дроблёный ритм','Крашер → фильтр → пульс',[
-      ['crush',{bits:28,hold:33,mix:65}],['low',{freq:78}],['trem',{rate:14,depth:60,shape:67}]]]
+      ['crush',{bits:28,hold:33,mix:65}],['low',{freq:78}],['trem',{rate:14,depth:60,shape:67}]]],
+    ['Ритм-гитара','Усилитель → EQ → срез низа',[
+      ['amp',{gain:63,tone:61,tight:68,level:55}],['eq',{low:52,mid:46,high:56}],['high',{freq:25}]]],
+    ['Чистый комбо','Компрессор → усилитель → хорус',[
+      ['comp',{threshold:54,ratio:29,attack:16,makeup:12}],['amp',{gain:12,tone:75,tight:42,level:74}],
+      ['chorus',{width:32,mix:18}]]]
   ];
   function make(id,type,p={}){
     const params={};

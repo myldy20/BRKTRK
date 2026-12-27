@@ -93,7 +93,7 @@ async function test() {
       assert.deepEqual(p.assets,{});
     }
   }
-  assert.equal(count,68);
+  assert.equal(count,76);
 
   const live = S.project(), a=live.scenes[0], b=S.addScene(live);
   a.bars=2;

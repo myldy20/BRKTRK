@@ -36,7 +36,14 @@ function fxSlider(key,meta,lanes){
   const lane=lanes[key];
   const {name,show,min,max,base}=meta;
   const label=name.split(' / ').at(-1);
-  return `<div class="fxSlider">${lane?.on?laneControl(track(),key,meta):slider(key.includes('.')?'fx.'+key:key,base,min,max,label,tid,1,show(base))}
+  // A single active point holds one value for this entire clip. Let the
+  // musician adjust that value in place, without touching the track default.
+  const local=lane?.on&&lane.points.length===1&&lane.points[0][0]<Math.min(length(),scene().bars*32);
+  const held=local&&lane.points[0][1];
+  const field=local?slider('held.'+key,held,min,max,'◆ '+label,tid,1,show(held)):
+    lane?.on?laneControl(track(),key,meta):
+    slider(key.includes('.')?'fx.'+key:key,base,min,max,label,tid,1,show(base));
+  return `<div class="fxSlider">${field}
     ${fxIcon('curve','Автоматизация · '+label,'motion:'+key,lane?.on?'lit':lane?'hasLane':'')}
   </div>`
 }
@@ -150,6 +157,12 @@ function editFxSlider(t,key,value,el){
   const spec=FX.types[u.type],label=spec.params[param][2](value);
   if(param===Object.keys(spec.params)[0])el.closest('.insert').querySelector('.insertName small').textContent=label;
   return label;
+}
+function editHeldFx(t,key,value){
+  const lanes=current().lanes;
+  lanes[key].points[0][1]=value;
+  previewMotion({tid:t.id,sid,length:length(),limit:Math.min(length(),scene().bars*32)},lanes);
+  return FX.targets(t,scene()).get(key).show(value);
 }
 
 // A draft is previewed directly by the audio thread. Commit all edited

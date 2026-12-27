@@ -6,11 +6,13 @@ BRKTRK has two browser workspaces. [**Studio**](https://myldy20.github.io/BRKTRK
 
 [Open Studio](https://myldy20.github.io/BRKTRK/studio.html) · [Инструкция на русском](docs/STUDIO_RU.md)
 
-Start with the small demo or create a blank project. Add instruments as needed, select and copy groups across scenes, or tap a part to edit notes, synthesis and effects. Studio includes six performance synths, FM-4 and Prism with 68 factory patches in total, plus two-operator FM, synthesized drums and a sample instrument. Track count has no fixed slot limit. The renderer has a 64-voice budget and device resources determine real-world capacity.
+Start with the small demo or create a blank project. Add instruments as needed, select and copy groups across scenes, or tap a part to edit notes, synthesis and effects. Studio includes six performance synths, FM-4, Prism and Steel with 76 factory patches in total, plus two-operator FM, electronic and acoustic drum models and a sample instrument. Track count has no fixed slot limit. The renderer has a 64-voice budget and device resources determine real-world capacity.
 
 Open **Дуэт** in Tracks to write a bass and drum part together or keep one player and arrange the other around it. Pick a riff, compare the original and the suggestion in the loop, then edit the new notes or launch both scenes live. The generator runs locally and can use timing relationships from other bars in the same project.
 
 On a synth track, open Sound and drag the XY pad to audition a held note or shape a playing part. Explore four operator routings in FM-4 or scan a stereo wavetable in Prism. Blend two patches, save sounds inside the project and give a scene its own patch without duplicating its track. Clip automation takes precedence over patch values.
+
+Steel models a picked guitar or bass string with a movable pickup, a second take and automatic damping for short notes. Combine it with the stereo amplifier and cabinet insert to drive whole chords. On a drum track, switch between electronic and acoustic kits in Sound.
 
 Build and reorder insert effects, draw parameter automation on each clip, or start from a rack preset. Low-band ducking can follow the timing and velocity of a kick. Existing Studio files open with the original filter and drive order.
 

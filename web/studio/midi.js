@@ -9,13 +9,21 @@ globalThis.StudioMidi = (()=>{
   const clean=(v,fallback)=>v.replace(/[\u0000-\u001f\u007f]/g,' ').trim().slice(0,32)||fallback;
   function instrument(t){
     const p=t.program,name=t.name.toLowerCase();
-    if(/drum|барабан|ударн|перкус|percuss/.test(name))return 'kit';
+    if(t.channel===9||/drum|барабан|ударн|перкус|percuss/.test(name))return 'kit';
     if(/keys|piano|клавиш|роял/.test(name))return 'phase';
-    if(t.channel===9)return 'kit';
+    if(/^wire\b/.test(name))return 'wire';
+    if(/^808\b/.test(name))return 'bass';
+    if((p>=26&&p<=30)||p===33||p===34)return 'steel';
     if(p>=32&&p<40||/bass|бас/.test(name))return 'bass';
     if(p>=24&&p<32||/guitar|гитар/.test(name))return 'wire';
     if(p>=40&&p<56)return 'swarm';
     return 'phase';
+  }
+  function steelProgram(t){
+    const preset=Studio.spec('steel').presets[t.preset]?.name;
+    if(preset==='Finger Bass')return 33;
+    if(preset==='Picked Bass'||/бас|bass/i.test(t.name))return 34;
+    return preset==='Palm Cut'?28:preset==='Neck Glass'?26:27;
   }
   function parse(buffer,name='MIDI'){
     const fail=()=>{throw Error('Повреждённый MIDI-файл')};
@@ -128,7 +136,11 @@ globalThis.StudioMidi = (()=>{
       if(!lane.enabled)continue;
       const t=Studio.add(d,lane.engine);
       t.name=lane.name;
-      if(Studio.spec(lane.engine))Studio.patch(t,lane.engine,0);
+      if(lane.engine==='steel'){
+        const p=lane.program;
+        Studio.patch(t,'steel',({26:2,28:1,33:6,34:5})[p]??0);
+        if(p===29||p===30)StudioFX.add(t,'amp',{gain:p===29?49:68});
+      }else if(Studio.spec(lane.engine))Studio.patch(t,lane.engine,0);
       const cells=new Set();
       let i=0;
       for(const n of lane.notes){
@@ -183,7 +195,9 @@ globalThis.StudioMidi = (()=>{
       add(0,meta(3,t.name));
       if(ch!==9){
         channel++;
-        add(0,[192|ch,({bass:33,wire:27,swarm:50,chip:80,phase:5,fm:4,fm4:5,prism:89,vox:54,sample:0})[t.engine]]);
+        const program=t.engine==='steel'?steelProgram(t):
+          ({bass:33,wire:27,swarm:50,chip:80,phase:5,fm:4,fm4:5,prism:89,vox:54,sample:0})[t.engine];
+        add(0,[192|ch,program]);
       }
       start=0;
       for(const s of d.scenes){
