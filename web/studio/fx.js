@@ -76,12 +76,26 @@ globalThis.StudioFX=(()=>{
   function removeSoundLanes(d,t){
     for(const s of d.scenes){
       const c=s.clips[t.id];
+      if(c)delete c.sound;
       if(!c?.lanes)continue;
       for(const k of Object.keys(c.lanes))if(k.startsWith('synth.'))delete c.lanes[k];
       if(!Object.keys(c.lanes).length)delete c.lanes;
     }
   }
-  function targets(t){
+  function synthValue(p,v){
+    if(p.id==='tune')return Math.round((v-.5)*48)+' ст.';
+    if(p.plainRange){
+      const [a,b]=p.plainRange;
+      const value=p.plainCurve==='exponential'?a*(b/a)**v:a+v*(b-a);
+      if(p.unit==='ms'&&value>=1000)return (value/1000).toFixed(2)+' с';
+      if(p.unit==='Hz'&&value>=1000)return (value/1000).toFixed(1)+' кГц';
+      const unit={ct:'ц.',Hz:'Гц',ms:'мс',st:'ст.'}[p.unit]||p.unit;
+      return Math.round(value)+(unit==='%'?'':' ')+unit;
+    }
+    return Math.round(v*100)+'%';
+  }
+  function targets(t,s){
+    const source=s?Studio.sound(s,t):t;
     const defs=new Map();
     for(const [key,[name,min,max,show]] of Object.entries(bus))
       defs.set(key,{name,min,max,show,base:t[key]});
@@ -93,15 +107,8 @@ globalThis.StudioFX=(()=>{
     }
     for(const p of Studio.parameters(t.engine)){
       if(!canMove(t,p))continue;
-      const show=v=>{
-        if(p.id==='tune')return Math.round((v*.01-.5)*48)+' ст.';
-        if(p.plainCurve==='exponential'){
-          const [a,b]=p.plainRange;
-          return Math.round(a*(b/a)**(v*.01))+' '+p.unit;
-        }
-        return pct(v)
-      };
-      defs.set('synth.'+p.id,{name:'Звук / '+p.label,min:0,max:100,show,base:t.params[p.id]*100});
+      const show=v=>synthValue(p,v*.01);
+      defs.set('synth.'+p.id,{name:'Звук / '+p.label,min:0,max:100,show,base:source.params[p.id]*100});
     }
     return defs;
   }
@@ -162,5 +169,5 @@ globalThis.StudioFX=(()=>{
     }
     return list;
   }
-  return {types,bus,recipes,units,add,remove,canMove,removeSoundLanes,targets,validTrack,validLanes,curve,compile};
+  return {synthValue,types,bus,recipes,units,add,remove,canMove,removeSoundLanes,targets,validTrack,validLanes,curve,compile};
 })();

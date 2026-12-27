@@ -146,3 +146,7 @@ export const banks = [
     ["Wood Hit", { ring: .22, hard: .92, drive: .64, tone: .3, pick: .82, bend: 1, decay: .58, sustain: 0 }],
   ]),
 ];
+
+// Also used to describe Studio-only polyphonic instruments. They do not
+// enter the fixed-size Classic ABI or the published Classic package list.
+export {bank, control, menu, time, tone};

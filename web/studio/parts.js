@@ -19,7 +19,7 @@ function resetEditor(){
 function barMaxSafe(){return Math.min(scene().bars,barMax())}
 function enter(id,index,tab){
   if(!byId(id))return;
-  modal.close();expandedFx='';tid=id;bar=index;page='edit';panel=tab;selecting=false;chosen.clear();
+  modal.close();expandedFx='';soundPage='pad';operator=1;tid=id;bar=index;page='edit';panel=tab;selecting=false;chosen.clear();
   if(mode==='song')setMode('loop');
   resetEditor();draw();window.scrollTo(0,0);
 }
@@ -27,11 +27,12 @@ function chooseEngine(replace){
   popup(replace?'Сменить инструмент':'Добавить дорожку',
     `<div class="choices">${Object.entries(engines).map(([id,[name,desc]],i)=>
       btn('create:'+id+':'+(+replace),`<b>${name}</b><small>${desc}</small>`,'choice','','style="--c:'+palette[i%palette.length]+'"')).join('')}</div>
-     <p class="hint">${replace?'Ноты и эффекты сохранятся. При смене типа инструмента его автоматизация звука сбросится.':'Новая дорожка появится во всех сценах. Её партии пока пусты.'}</p>`);
+     <p class="hint">${replace?'Ноты и эффекты сохранятся. Смена инструмента сбрасывает тембры сцен и автоматизацию синтеза.':'Новая дорожка появится во всех сценах. Её партии пока пусты.'}</p>`);
 }
 function create(id,replace,asset){
   modal.close();filter='';
   const old=tid,previous=track()?.engine;
+  if(replace&&previous===id&&!asset){enter(tid,bar,'sound');return}
   change(()=>{
     if(replace&&previous!==id)FX.removeSoundLanes(d,byId(old));
     const t=replace?Studio.patch(byId(old),id):Studio.add(d,id);
@@ -94,38 +95,13 @@ function editorTools(){
       pair(btn('duplicateBar','Ещё такт'),btn('clear','Очистить'))+
       `<p class="hint">Коснись пустой клетки для ввода. Нажми на ноту, чтобы изменить длину, силу, вероятность или повторы.</p>`:''}
     ${pair(btn('one:dup','Дубликат'),btn('add','+ Дорожка'))}
-    <p class="hint">${panel==='part'?'Партия относится к одной сцене.':panel==='fx'?'Цепочка общая для всех сцен. Кнопка с кривой рядом с ручкой открывает автоматизацию этой партии.':'Звук этой дорожки общий для всех сцен.'}</p></section>`
+    <p class="hint">${panel==='part'?'Партия относится к одной сцене.':panel==='fx'?'Цепочка общая для всех сцен. Кнопка с кривой рядом с ручкой открывает автоматизацию этой партии.':current().sound?'Отдельный тембр для этой сцены. Эффекты общие.':'Звук общий для сцен без собственного тембра.'}</p></section>`
 }
 function slider(k,v,min,max,label,target=tid,step=1,display=v){
   return `<label class="slider"><span>${esc(label)}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${v}" aria-label="${esc(label)}" data-key="${k}" data-target="${target}"><output>${esc(display)}</output></label>`
 }
 function option(k,v,label,items){
   return `<label class="option"><span>${esc(label)}</span><select aria-label="${esc(label)}" data-menu="${k}">${items.map(([id,name])=>`<option value="${id}" ${String(v)===String(id)?'selected':''}>${esc(name)}</option>`).join('')}</select></label>`
-}
-function valueLabel(k,v,p){
-  if(k==='tune')return Math.round((v-.5)*48)+' ст.';
-  if(p?.plainCurve==='exponential'){
-    const [a,b]=p.plainRange;
-    return Math.round(a*(b/a)**v)+' '+p.unit
-  }
-  return Math.round(v*100)+'%'
-}
-function soundPanel(){
-  const t=track(),bank=Studio.spec(t.engine),defs=FX.targets(t);
-  return `<div class="rack"><div class="row"><h2>${engines[t.engine][0]}</h2>${btn('engine','Сменить','soft')}</div>
-    ${bank?option('preset',t.preset,'Пресет',[[-1,'Исходный'],...bank.presets.map((p,i)=>[i,p.name])]):''}
-    ${t.engine==='sample'?`<p>${esc(sub(t))}</p>${btn('create:sample:1','Другой файл')}<p class="hint">До 12 с, моно, 24 кГц. Исходная нота C4.</p>`:''}
-    ${Studio.parameters(t.engine).map(p=>{
-       const v=t.params[p.id];
-       if(p.values)return option('p.'+p.id,Math.round(v*(p.values.length-1)),p.label,p.values.map((s,i)=>[i,s]));
-       const key='synth.'+p.id;
-       const raw=slider('p.'+p.id,v,0,1,p.label,tid,.001,valueLabel(p.id,v,p));
-       if(!defs.has(key))return raw;
-       const lane=current().lanes?.[key];
-       return `<div class="fxSlider soundKnob">${lane?.on?laneControl(t,key,defs.get(key)):raw}
-         ${fxIcon('curve','Автоматизация · '+p.label,'motion:'+key,lane?.on?'lit':lane?'hasLane':'')}</div>`;
-    }).join('')}
-    ${btn('hear',ico('speaker')+'Послушать','primary')}</div>`
 }
 function piano(){
   const t=track(),s=scene(),count=barMaxSafe(),from=bar*32+part*8*zoom;
@@ -215,6 +191,17 @@ function editAction(cmd,id,arg){
       }else create(id,+arg);
       break;
     case 'engine':chooseEngine(true);break;
+    case 'soundPage':soundPage=id;draw();break;
+    case 'operator':operator=i;draw();break;
+    case 'soundScope':soundScope();break;
+    case 'soundSplit':modal.close();change(()=>Studio.isolate(s,t));break;
+    case 'soundJoin':modal.close();change(()=>{delete current().sound});break;
+    case 'soundSave':savePatchDialog();break;
+    case 'soundLoad':modal.close();applyPatch('u'+i);break;
+    case 'soundRemove':confirmAction('Удалить звук?',d.sounds[i].name+' · На дорожках тембр сохранится.','soundDrop:'+i,'Удалить');break;
+    case 'soundDrop':modal.close();change(()=>d.sounds.splice(i,1));break;
+    case 'morph':openMorph();break;
+    case 'blend':blendAction(id);break;
     case 'switcher':switcher();break;
     case 'switch':enter(id,bar,panel);break;
     case 'trackMenu':trackMenu();break;
@@ -298,13 +285,15 @@ document.addEventListener('input',e=>{
       const key=k.slice(2);
       if(key==='start')value=Math.min(t.params.end-.001,value);
       if(key==='end')value=Math.max(t.params.start+.001,value);
-      el.value=value;t.params[key]=value;
-      display=valueLabel(key,value,Studio.parameters(t.engine).find(p=>p.id===key));
+      el.value=value;patchNow().params[key]=value;
+      display=FX.synthValue(Studio.parameters(t.engine).find(p=>p.id===key),value);
+      paintSound();
     }else{
       t[k]=value;
       if(el.closest('.fxSlider')&&FX.bus[k])display=FX.bus[k][3](value)
     }
-    send({type:'set',track:t})
+    if(k.startsWith('p.'))send({type:'sound',id:t.id,scene:sid,params:patchNow().params});
+    else send({type:'set',track:t});
   }
   el.nextElementSibling.value=display;
 });
@@ -312,22 +301,22 @@ function commitGesture(){
   if(!gesture)return;
   const key=gesture.dataset.key;gesture=null;
   if(key.startsWith('n.')){sync();draw()}
+  if(key.startsWith('p.'))updatePicker();
   save()
 }
 document.addEventListener('change',e=>{
   const el=e.target;commitGesture();
   const key=el.dataset.menu;if(!key||key==='reference')return;
   const t=track(),v=el.value;
+  if(key==='preset')return applyPatch(v);
   change(()=>{
-    if(key==='preset')Studio.patch(t,t.engine,+v);
     if(key==='duckMode')t.duckMode=v;
     if(key==='source'){t.source=v||null;if(v&&!t.duck)t.duck=50}
     if(key.startsWith('p.')){
       const k=key.slice(2),p=Studio.parameters(t.engine).find(a=>a.id===k);
-      t.params[k]=+v/(p.values.length-1);
+      patchNow().params[k]=+v/(p.values.length-1);
     }
   });
-  if(key==='preset')hear(tid)
 });
 window.addEventListener('pagehide',commitGesture);
 document.addEventListener('pointercancel',commitGesture);

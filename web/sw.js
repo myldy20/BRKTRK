@@ -31,6 +31,7 @@ const BASE_ASSETS = [
   "./studio/audio.js",
   "./studio/main.js",
   "./studio/rack-ui.js",
+  "./studio/sound-ui.js",
   "./studio/parts.js",
   "./styles.css",
   "./p2.css",
