@@ -12,7 +12,7 @@ Tap a pitched part to write riffs. Each pad can capture a complete strum with in
 
 Open **Идеи** to audition instrument-specific phrases against the current scene. Keep the rhythm, pitches or first two beats and generate a different response. The monophonic 303 uses overlapping gates for slides and velocity for accents.
 
-Open **Дуэт** in Tracks to write a bass and drum part together or keep one player and arrange the other around it. Pick a riff, compare the original and the suggestion in the loop, then edit the new notes or launch both scenes live. The generator runs locally and can use timing relationships from other bars in the same project.
+Open **Группа** in Tracks or the riff editor to compare three local bass and drum arrangements. Keep a player, pin selected attacks or rests, and regenerate just one take. **A B C в лайв** adds all three as editable scenes after the original. Undo removes them together. The same pin grid works in **Идеи** on individual tracks.
 
 On a synth track, open Sound and drag the XY pad to audition a held note or shape a playing part. Explore four operator routings in FM-4 or scan a stereo wavetable in Prism. Blend two patches, save sounds inside the project and give a scene its own patch without duplicating its track. Clip automation takes precedence over patch values.
 

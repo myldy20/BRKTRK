@@ -491,6 +491,14 @@
       assert(ui.querySelector('[data-do="jump"]').textContent.includes("Дуэт"),"Duo did not copy the scene");
       tap("undo");
       assert(!ui.querySelector('[data-do="jump"]').textContent.includes("Дуэт"),"Undo left a duo scene");
+      tap("duo");tap("pin:open");tap("pin:step:0");tap("pin:open");
+      tap("duo:slot:1");tap("duo:stage");
+      const launches=()=>ui.querySelectorAll('[data-do^="launch:"]');
+      assert(launches().length===6,"Band must add three live scenes");
+      assert(launches()[2].textContent.includes("Ответ"),"Missing B response");
+      tap("undo");
+      assert(launches().length===3,"Band should undo in one step");
+      tap("page:tracks");
       tap("edit:t2");tap("slice:bounce");tap("cut:mode:8");tap("cut:build");
       assert(ui.querySelectorAll(".slicePad").length===8, "Missing resampled pad bank");
       tap("pad:step:4");tap("pad:hit:6");

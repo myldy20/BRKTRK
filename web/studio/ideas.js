@@ -70,9 +70,9 @@ globalThis.StudioIdeas=(()=>{
   }
   function context(d,s,t,o){
     const others=d.tracks.filter(a=>a!==t&&live(s,a));
-    const src=others.find(a=>a.id===o.source);
+    const src=o.source===t.id&&D.active(s,t.id)?t:others.find(a=>a.id===o.source);
     const harmonic=src&&D.pitched(src)?src:null;
-    const kit=src?.engine==='kit'?src:others.find(a=>a.engine==='kit');
+    const kit=src?.engine==='kit'?src:others.find(a=>a.engine==='kit'&&a.id===o.kit)||others.find(a=>a.engine==='kit');
     const bass=others.find(a=>D.nominalBass(a));
     const input=others.filter(D.pitched);
     if((!input.length||D.nominalBass(t))&&D.pitched(t)&&D.active(s,t.id))input.push(t);
@@ -249,16 +249,16 @@ globalThis.StudioIdeas=(()=>{
     let last=-20;
     for(const [j,n] of notes.entries()){
       const next=notes[j+1];
-      if(!next||n[0]>>5!==next[0]>>5)continue;
-      const gap=next[0]-n[0],x=next[0]-2;
+      if(!next||n[0]>>5!==next[0]>>5||next[0]-n[0]<6)continue;
+      const x=next[0]-2;
       const kick=c.kicks[x>>5],right=kick.has(next[0]%32);
-      const space=gap>=6&&x-last>=12&&!kick.has(x%32)&&x%8!==0;
+      const space=x-last>=12&&!kick.has(x%32)&&x%8!==0;
       if(space&&o.density>=45&&rng()<(right?.96:.38)){
         const ghost=[x,n[1],1,Math.floor(34+16*rng()),100,1,2,33];
         const room=R.at(ghost,c.swing)-R.at(n,c.swing)-22;
         R.duration(n,Math.min(R.gate(n),room,218));
         rakes.push(ghost);last=x;
-      }else if(gap>=6&&o.style!=='half'&&rng()<.68){
+      }else if(o.style!=='half'&&rng()<.68){
         R.duration(n,Math.min(R.gate(n),Math.round(130+123*rng())));
       }
     }
@@ -322,5 +322,13 @@ globalThis.StudioIdeas=(()=>{
     return {clip,part,from,to,root:c.root,major:c.scale[2]===4,mode:modes.get(c.scale),source:c.src?.name,
       swing:c.swing,doc:{...d,scenes:[scene]}};
   }
-  return {names,role,roles,defaults,bounds,compose};
+  function withPins(v,t,pins){
+    if(!StudioPins.count(pins))return v;
+    const part=StudioPins.merge(v.part,pins,t.engine==='kit',v.from,v.to);
+    const clip={...v.clip,notes:v.clip.notes.filter(n=>n[0]<v.from||n[0]>=v.to).concat(part).sort(R.order)};
+    const s=v.doc.scenes[0];
+    const doc={...v.doc,scenes:[{...s,clips:{...s.clips,[t.id]:clip}}]};
+    return {...v,clip,part,doc};
+  }
+  return {names,role,roles,defaults,bounds,compose,context,articulate,withPins};
 })();

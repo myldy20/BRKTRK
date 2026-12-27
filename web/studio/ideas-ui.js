@@ -13,7 +13,7 @@ const descriptions={
   chop:'Ритмическая перестановка доступных слайсов.',hits:'Рисунок для одиночного сэмпла на исходной высоте.'
 };
 function ideaMenu(id,title,items){
-  return '<label><small>'+title+'</small><select data-idea="'+id+'">'+items.map(([key,text])=>
+  return '<label><small>'+title+'</small><select aria-label="'+esc(title||'При смене варианта')+'" data-idea="'+id+'">'+items.map(([key,text])=>
     '<option value="'+esc(key)+'" '+(String(idea.o[id])===String(key)?'selected':'')+'>'+esc(text)+'</option>').join('')+'</select></label>';
 }
 function ideaPlot(){
@@ -64,7 +64,7 @@ function ideaView(){
   const pos=modal.scrollTop;
   const scope=barMaxSafe()>1?[['clip','Вся партия'],['bar','Такт '+(o.bar+1)],['tail','Концовка']]:[['clip','Весь такт'],['tail','Концовка']];
   if(barMaxSafe()===1&&o.scope==='bar')o.scope='clip';
-  const locks=[['','Менять всё'],['pulse','Оставить ритм'],['pitch','Оставить ноты']];
+  const locks=[['',Pins.count(m.pins)?'Менять остальное':'Менять всё'],['pulse','Оставить ритм'],['pitch','Оставить ноты']];
   const [from,to]=Ideas.bounds(scene(),t,o);
   if(to-from>16)locks.push(['call','Оставить первые 2 доли']);
   const canLock=!['kit','hits'].includes(o.role)&&(r||current().notes.some(n=>n[0]>=from&&n[0]<to));
@@ -75,13 +75,14 @@ function ideaView(){
   const copyLabel=has?'В копию':'';
   popup('Идеи · '+t.name,
     '<div class="ideaOptions">'+ideaMenu('role','Партия',roleSelect)+ideaMenu('scope','Фрагмент',scope)+'</div>'+
-    '<div id="ideaPlot"></div>'+
+    '<div id="ideaPlot" '+(m.pinOpen?'hidden':'')+'></div>'+
     (r?'<div class="row ideaListen">'+btn('idea:listen',ico(m.on?'stop':'play'),'primary',m.on?'Стоп':'Слушать')+
       mark('before','Было',m.before,!has)+mark('after','Стало',!m.before)+mark('solo','Соло',m.solo)+'</div>':'')+
     '<div class="row ideaGenerate">'+(r?btn('idea:prev',ico('left'),'ico','Назад по вариантам',m.index<=0?'disabled':''):'')+
     btn('idea:generate',ico(r?'wave':'play',17)+(r?'Ещё вариант':'Сгенерировать'),'primary grow')+
     (r?btn('idea:next',ico('right'),'ico','Вперёд по вариантам',m.index===m.history.length-1?'disabled':''):'')+'</div>'+
-    (canLock?ideaMenu('lock',r?'Вариации':'Из оригинала',locks):'')+
+    '<div class="ideaPins">'+pinToggle(m)+(canLock?ideaMenu('lock','',locks):'')+'</div>'+
+    (m.pinOpen?pinGrid(m):'')+
     (r?'<div class="ideaCommit">'+(copyLabel?btn('idea:copy',copyLabel,'soft','Создать копию сцены',canApply?'':'disabled'):'')+
        btn('idea:apply','Применить','grow','Изменить выбранную партию',canApply?'':'disabled')+'</div>':'')+
     '<small class="ideaHelp">'+esc(descriptions[o.role])+(o.scope==='tail'?' Меняем последнюю долю.':'')+
@@ -90,7 +91,7 @@ function ideaView(){
     '<div class="ideaOptions">'+options+'</div>'+
     (['kit','bass'].includes(o.role)?ideaMenu('style','Грув',[['break','Брейк'],['drive','Драйв'],['half','Полтемпа']]):'')+
     ctrl('density','Плотность')+(!['pad','arp','chop','hits'].includes(o.role)?ctrl('movement',['bass','kit'].includes(o.role)?'Диалог':'Движение'):'')+'</details>'+
-    pair(btn('idea:duo','Дуэт','soft'),btn('idea:other','Другие приёмы','soft')));
+    pair(btn('idea:duo','Группа','soft'),btn('idea:other','Другие приёмы','soft')));
   modal.classList.add('ideaModal');modal.scrollTop=pos;
   ideaPlot();
 }
@@ -100,7 +101,7 @@ function ideas(){
   const o={...Ideas.defaults(d,scene(),t,bar),style:'break'};
   const resume=playing,previous=mode,at=playing?Math.max(0,step>>5):bar;
   stop();
-  idea={o,previous,resume,at,view:bar,step:-1,index:-1,history:[],draft:null,solo:false,before:false,on:false};
+  idea={o,previous,resume,at,view:bar,step:-1,index:-1,history:[],draft:null,pins:Pins.create(),solo:false,before:false,on:false};
   modal.scrollTop=0;ideaView();
 }
 function ideaLoad(){
@@ -145,6 +146,9 @@ function endIdea(apply,duplicate=false,leave=false){
   }else sync();
   if(m.resume&&!leave)play(sid,apply?bar:m.at);
 }
+function ideaPinned(){
+  idea.draft=Ideas.withPins(idea.history[idea.index].draft,track(),idea.pins);
+}
 function newIdea(refresh=false){
   const m=idea;
   const locked=m.o.lock&&m.locked?m.locked:[];
@@ -165,7 +169,7 @@ function newIdea(refresh=false){
     m.history.push(row);m.index++;
     if(m.history.length>24){m.history.shift();m.index--}
   }
-  m.draft=draft;m.before=false;m.view=draft.from>>5;
+  ideaPinned();m.before=false;m.view=draft.from>>5;
 }
 function ideaAction(id){
   if(!idea)return;
@@ -174,7 +178,7 @@ function ideaAction(id){
   if(id==='apply'||id==='copy')return endIdea(true,id==='copy');
   if(id==='other'||id==='duo'){
     endIdea(false,false,true);
-    if(id==='duo')return duetAction();
+    if(id==='duo')return duetAction(null,null,m);
     return legacyIdeas();
   }
   if(id==='listen'){if(!m.on)return ideaListen();ideaStop()}
@@ -185,7 +189,7 @@ function ideaAction(id){
     const old=m.o.scope;
     m.index=clamp(m.index+(id==='next'?1:-1),0,m.history.length-1);
     const row=m.history[m.index];
-    m.draft=row.draft;m.o={...row.o};m.locked=row.locked;m.before=false;m.view=row.draft.from>>5;
+    m.o={...row.o};m.locked=row.locked;m.before=false;m.view=row.draft.from>>5;ideaPinned();
     if(old!==m.o.scope&&m.on)return ideaListen();
   }
   if(id==='before'||id==='after')m.before=id==='before';
