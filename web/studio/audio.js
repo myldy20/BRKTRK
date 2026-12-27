@@ -44,7 +44,7 @@ globalThis.StudioAudio = (() => {
   class Channel {
     constructor(t,sr){
       this.sr=sr;this.gain=this.tail=this.l=this.r=0;
-      this.last=-1e10;this.gap=Infinity;this.strength=1;
+      this.stroke=0;this.last=-1e10;this.gap=Infinity;this.strength=1;
       this.subL=this.subR=0;this.band=t.duckMode==='low'?1:0;
       this.reduction=this.minGain=1;this.pool=[];this.t=t;this.strip=new StudioStrip(t,sr);
       this.params={...t.params};
@@ -116,6 +116,7 @@ globalThis.StudioAudio = (() => {
       // Only the changed patches need work at a boundary. Keep the previous
       // note's timbre through its release. The next attack uses the new one.
       if(this.scene===next)return;
+      if(!this.playing)this.resetMotion();
       for(const id in this.scene?.patches){
         const c=this.channels.get(id);if(c)c.params={...c.t.params};
       }
@@ -167,6 +168,13 @@ globalThis.StudioAudio = (() => {
         if(c)this.update(c,c.t);
       }
     }
+    previewFx(c){
+      // Match the fixed scene knobs while auditioning individual notes
+      // without advancing the sequencer or running a moving curve.
+      const strip=this.scene?.motions.find(m=>m.id===c.t.id);
+      if(strip)for(const lane of strip.list)
+        if(!lane.sound&&lane.points.length===1)c.strip.set(lane.key,lane.points[0][1]);
+    }
     command(m){
       switch(m.type){
         case 'watch':{
@@ -189,7 +197,7 @@ globalThis.StudioAudio = (() => {
         }
         case 'set':{
           const c=this.channels.get(m.track.id);
-          if(c){this.update(c,m.track);this.mix();if(this.playing)this.motion()}
+          if(c){this.update(c,m.track);this.mix();if(this.playing)this.motion();else this.previewFx(c)}
           return
         }
         case 'lanes':{
@@ -200,7 +208,7 @@ globalThis.StudioAudio = (() => {
           if(m.list.length)scene.motions.push({id:m.id,length:m.length,list:m.list});
           if(scene===this.scene){
             this.update(c,c.t);
-            if(this.playing)this.motion();
+            if(this.playing)this.motion();else this.previewFx(c);
           }
           return
         }
@@ -227,6 +235,7 @@ globalThis.StudioAudio = (() => {
           if(m.scene&&!this.playing)this.selectScene(this.doc.scenes.find(s=>s.id===m.scene)||this.scene);
           const c=this.channels.get(m.id);
           if(c&&m.note&&!this.playing){
+            this.previewFx(c);
             const v=this.hit(c,m.note,this.rate*(m.hold?30:.48),true);
             if(v)v.touch=true;
           }
@@ -248,6 +257,7 @@ globalThis.StudioAudio = (() => {
         case 'hear':{
           if(m.scene&&!this.playing)this.selectScene(this.doc.scenes.find(s=>s.id===m.scene)||this.scene);
           const c=this.channels.get(m.id);
+          if(c&&!this.playing)this.previewFx(c);
           if(c)this.hit(c,m.note,Math.min(1,Math.max(.12,m.note[2]*7.5/this.doc.bpm))*this.rate,true);
           return
         }
@@ -325,6 +335,7 @@ globalThis.StudioAudio = (() => {
     free(i){
       const v=this.sounding[i];
       if(v.synth){v.synth.choke();v.c.pool.push(v.synth)}
+      if(v.acoustic)v.c.pool.push(v.acoustic);
       this.sounding[i]=this.sounding[this.sounding.length-1];this.sounding.pop();
     }
     hit(c,n,gate,hear){
@@ -344,6 +355,10 @@ globalThis.StudioAudio = (() => {
       if(BrkVoices[t.engine]){
         v.synth=c.getSynth();
         v.synth.tone.velocity=v.vel;v.synth.tone.bpm=this.doc.bpm;
+        if(t.engine==='steel'){
+          v.synth.tone.seconds=gate/this.rate;
+          v.synth.tone.stroke=++c.stroke;
+        }
         v.synth.noteOn(1,pitch,v.vel,false);
       }else if(t.engine==='sample'){
         v.buf=this.samples.get(t.asset);if(!v.buf)return;
@@ -368,10 +383,16 @@ globalThis.StudioAudio = (() => {
         if(p.gate<.5)v.gate=Infinity;
       }else if(t.engine==='kit'){
         if(pitch===42||pitch===44)for(const other of this.sounding)if(other.c===c&&other.pitch===46)other.fade=this.rate*.006;
-        const tail=({35:.13,36:.10,37:.033,38:.079,39:.054,40:.08,42:.024,44:.026,46:.155,43:.13,45:.105,48:.105,49:.31,51:.19,53:.16,57:.28})[pitch]||.065;
-        v.drop=Math.exp(-1/(tail*(.35+1.5*p.tail)*this.rate));
-        v.step=pi2*(({35:46,36:51,37:620,38:185,39:260,40:212,41:78,43:91,45:106,47:124,48:145,50:166,53:2021})[pitch]||3725)*2**(p.tone-.5)/this.rate;
-        v.snap=1;v.fall=Math.exp(-1/(.013*this.rate));
+        if(p.shell>=.5){
+          v.acoustic=c.pool.pop()||new StudioKit(this.rate);
+          v.acoustic.start(pitch,p,v.vel,++c.stroke);
+          v.drop=v.acoustic.drop;
+        }else{
+          const tail=({35:.13,36:.10,37:.033,38:.079,39:.054,40:.08,42:.024,44:.026,46:.155,43:.13,45:.105,48:.105,49:.31,51:.19,53:.16,57:.28})[pitch]||.065;
+          v.drop=Math.exp(-1/(tail*(.35+1.5*p.tail)*this.rate));
+          v.step=pi2*(({35:46,36:51,37:620,38:185,39:260,40:212,41:78,43:91,45:106,47:124,48:145,50:166,53:2021})[pitch]||3725)*2**(p.tone-.5)/this.rate;
+          v.snap=1;v.fall=Math.exp(-1/(.013*this.rate));
+        }
       }else{
         v.depth=p.index;v.fb=p.feedback;
         v.step=pi2*440*2**((pitch-69)/12)/this.rate;
@@ -408,17 +429,22 @@ globalThis.StudioAudio = (() => {
       }else if(c.t.engine==='kit'){
         this.seed=(1664525*this.seed+1013904223)|0;
         const noise=this.seed/2147483648;
-        const s=Math.sin(v.ph),sharp=v.snap*p.snap;
-        let x;
-        switch(v.pitch){
-          case 35:case 36:x=.89*s+sharp*noise*.29;break;
-          case 37:case 38:case 40:x=s*.42+.7*(noise-v.prev*.38);break;
-          case 39:x=noise*(.38+.29*Math.sin(v.age*540/this.rate));break;
-          case 41:case 43:case 45:case 47:case 48:case 50:x=s*.72+sharp*noise*.5;break;
-          default:x=.31*(noise-v.prev)+.085*s;
+        if(v.acoustic){
+          const hit=v.acoustic.sample(noise)*v.amp*v.vel;
+          l=hit*v.acoustic.left;r=hit*v.acoustic.right;v.amp*=v.drop;
+        }else{
+          const s=Math.sin(v.ph),sharp=v.snap*p.snap;
+          let x;
+          switch(v.pitch){
+            case 35:case 36:x=.89*s+sharp*noise*.29;break;
+            case 37:case 38:case 40:x=s*.42+.7*(noise-v.prev*.38);break;
+            case 39:x=noise*(.38+.29*Math.sin(v.age*540/this.rate));break;
+            case 41:case 43:case 45:case 47:case 48:case 50:x=s*.72+sharp*noise*.5;break;
+            default:x=.31*(noise-v.prev)+.085*s;
+          }
+          v.ph+=v.step*(1+sharp*(v.pitch===36||v.pitch===35?4.8:.43));v.snap*=v.fall;v.prev=noise;v.amp*=v.drop;
+          l=r=x*v.amp*v.vel;
         }
-        v.ph+=v.step*(1+sharp*(v.pitch===36||v.pitch===35?4.8:.43));v.snap*=v.fall;v.prev=noise;v.amp*=v.drop;
-        l=r=x*v.amp*v.vel;
       }else{
         if(v.age>=v.gate)v.amp*=v.drop;
         v.depth+=this.slew*(p.index-v.depth);v.fb+=this.slew*(p.feedback-v.fb);

@@ -2,7 +2,7 @@
 'use strict';
 // Each surface edits the same patch. No parallel macro state or hidden copies.
 const axes={
-  bass:['drive','tone'],swarm:['detune','tone'],chip:['grit','tone'],wire:['drive','tone'],
+  steel:['mute','tone'],bass:['drive','tone'],swarm:['detune','tone'],chip:['grit','tone'],wire:['drive','tone'],
   phase:['bend','ring'],vox:['vowel','buzz'],fm:['index','feedback'],
   fm4:['index','tone'],prism:['position','tone']
 };
@@ -25,7 +25,7 @@ function selectedPatch(t){
   const own=Studio.savedIndex(d,t);
   if(own>=0)return 'u'+own;
   const original=Studio.spec(t.engine)?.presets[t.preset]?.parameterSnapshot;
-  const match=Studio.parameters(t.engine).every(p=>t.params[p.id]===(original?.[p.id]??p.defaultNormalized));
+  const match=Studio.parameters(t.engine).every(p=>(t.params[p.id]??p.defaultNormalized)===(original?.[p.id]??p.defaultNormalized));
   return match?String(t.preset):'custom';
 }
 function patchPicker(t){
@@ -41,7 +41,7 @@ function updatePicker(){
   if(el)el.outerHTML=patchPicker(patchNow());
 }
 function soundKnob(t,p,defs){
-  const v=t.params[p.id];
+  const v=t.params[p.id]??p.defaultNormalized;
   if(p.values){
     const multiple=t.engine==='fm4'&&p.id.startsWith('ratio');
     return option('p.'+p.id,Math.round(v*(p.values.length-1)),p.label,p.values.map((s,i)=>[i,multiple?'× '+s:s]));
@@ -83,6 +83,7 @@ function soundPanel(){
         role="group" aria-label="Площадка XY. Ниже два ползунка для точной настройки.">
         <span class="axisY">↑ ${esc(y.label)}</span><span class="axisX">${esc(x.label)} →</span>
         <i></i></div><small class="padHint">${esc(hint)}</small>${knob(x)+knob(y)}`;
+      if(id==='steel')body+=knob(at('auto'))+'<small>Короткие ноты глушатся сильнее. В эффектах попробуй «Усилитель».</small>';
       if(id==='prism')body+=knob(at('table'));
       if(id==='fm4')body+=knob(at('algo'));
     }else if(section==='env'){

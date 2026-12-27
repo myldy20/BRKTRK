@@ -8,6 +8,7 @@ globalThis.Studio = (() => {
     bass: ['808','Саб и скольжение',48],
     swarm: ['Swarm','Широкий унисон',48],
     phase: ['Phase','Фазовые искажения',60],
+    steel: ['Steel','Электрогитара и бас с глушением',40],
     wire: ['Wire','Щипковая струна',52],
     chip: ['Chip','Цифровые волны',60],
     fm: ['FM','Два оператора',60],
@@ -17,13 +18,13 @@ globalThis.Studio = (() => {
     sample: ['Сэмплер','Файл, слайсы и пэды',60]
   };
   const kit = {35:'Бочка 2',36:'Бочка',37:'Обод',38:'Малый',39:'Хлопок',40:'Снэр 2',41:'Том 1',42:'Хэт',43:'Низ.',44:'Педаль',
-    45:'Том',46:'Откр.',47:'Том 4',48:'Верх.',49:'Крэш',50:'Том 6',51:'Райд',53:'Чашка',57:'Крэш 2'};
+    45:'Том',46:'Откр.',47:'Том 4',48:'Верх.',49:'Крэш',50:'Том 6',51:'Райд',53:'Чашка',54:'Бубен',57:'Крэш 2',81:'Треуг.'};
   const palette=['#ff9194','#67dfbb','#ad9bff','#ffc16f','#77c5ff','#e898d1','#d2e68a','#75dacc'];
   const ranges = {gain:[0,125],pan:[-100,100],cut:[0,100],drive:[0,100],echo:[0,100],
     room:[0,100],duck:[0,100],release:[30,600],swing:[-1,45],base:[12,108]};
   const spec = id=>Object.hasOwn(BrkVoices,id)?BrkVoices[id].spec:null;
   const controls={
-    kit:[['tone','Тон',.5],['tail','Хвост',.46],['snap','Атака',.6]],
+    kit:[['shell','Установка',0,['Электро','Акустика']],['tone','Тон',.5],['tail','Хвост',.46],['snap','Атака',.6]],
     fm:[['ratio','Частота оператора',.25],['index','Глубина FM',.34],['fall','Спад FM',.32],['feedback','Обратная связь',.1],['attack','Атака',.02],['release','Затухание',.28]],
     sample:[['start','Начало',0],['end','Конец',1],['tune','Строй',.5],['reverse','Назад',0,['Нет','Да']],['gate','Игра',0,['Целиком','По длине ноты']]]
   };
@@ -61,7 +62,7 @@ globalThis.Studio = (() => {
   }
   // A user patch is a detached copy of the synth only. Deleting a patch
   // cannot break a track, clip automation, insert, sample or mixer state.
-  const patchParams=t=>Object.fromEntries(parameters(t.engine).map(p=>[p.id,t.params[p.id]]));
+  const patchParams=t=>Object.fromEntries(parameters(t.engine).map(p=>[p.id,t.params[p.id]??p.defaultNormalized]));
   function saveSound(d,t,name){
     name=name.trim();
     if(t.engine==='sample'||!name||name.length>32)throw Error('Укажи название звука');
@@ -72,7 +73,7 @@ globalThis.Studio = (() => {
   }
   function savedIndex(d,t){
     if(t.preset!==-1||!d.sounds)return -1;
-    return d.sounds.findIndex(x=>x.engine===t.engine&&parameters(t.engine).every(p=>x.params[p.id]===t.params[p.id]));
+    return d.sounds.findIndex(x=>x.engine===t.engine&&parameters(t.engine).every(p=>(x.params[p.id]??p.defaultNormalized)===(t.params[p.id]??p.defaultNormalized)));
   }
   function useSound(d,t,key){
     if(String(key).startsWith('u')){
@@ -89,7 +90,7 @@ globalThis.Studio = (() => {
     }
     const params={};
     for(const p of parameters(t.engine)){
-      const start=t.params[p.id],end=b.params[p.id];
+      const start=t.params[p.id]??p.defaultNormalized,end=b.params[p.id]??p.defaultNormalized;
       // Never walk through unrelated algorithms or tuning ratios.
       const discrete=p.values||(t.engine==='fm'&&p.id==='ratio');
       params[p.id]=discrete?(f<.5?start:end):clamp(start+(end-start)*f,0,1);
@@ -199,13 +200,20 @@ globalThis.Studio = (() => {
     if(!obj(d)||d.format!=='BRKTRK-Studio'||d.version!==1||!title(d.name)||!int(d.bpm,50,240)||
        !int(d.swing,0,45)||!Array.isArray(d.tracks)||!Array.isArray(d.scenes)||!d.scenes.length||
        !int(d.next,2,Number.MAX_SAFE_INTEGER-1)||!obj(d.assets))return false;
+    // Original kits predate the acoustic selector. Missing means electro
+    // everywhere, including saved patches and local scene sounds.
+    const missingShell=x=>x.engine==='kit'&&!Object.hasOwn(x.params,'shell');
+    function validParams(x){
+      return parameters(x.engine).every(p=>{
+        if(p.id==='shell'&&missingShell(x))return true;
+        const n=x.params[p.id];return Number.isFinite(n)&&n>=0&&n<=1;
+      });
+    }
     function validSound(x){
       if(!obj(x)||typeof x.engine!=='string'||!Object.hasOwn(engines,x.engine)||
         x.engine==='sample'||!obj(x.params))return false;
       const list=parameters(x.engine);
-      return Object.keys(x.params).length===list.length&&list.every(p=>{
-        const n=x.params[p.id];return Number.isFinite(n)&&n>=0&&n<=1;
-      });
+      return Object.keys(x.params).length===list.length-Number(missingShell(x))&&validParams(x);
     }
     if(d.sounds!==undefined){
       if(!Array.isArray(d.sounds))return false;
@@ -233,7 +241,7 @@ globalThis.Studio = (() => {
          typeof t.engine!=='string'||!Object.hasOwn(engines,t.engine)||!obj(t.params)||
          !int(t.preset,-1,(spec(t.engine)?.presets.length||0)-1)||
          !Object.entries(ranges).every(([k,range])=>int(t[k],...range))||
-         !parameters(t.engine).every(p=>Number.isFinite(t.params[p.id])&&t.params[p.id]>=0&&t.params[p.id]<=1))return false;
+         !validParams(t))return false;
       if(t.engine==='sample'?(!ids.has(t.asset)||t.asset[0]!=='a'||t.params.start>=t.params.end):t.asset!==null)return false;
     }
     const tracks=new Map(d.tracks.map(t=>[t.id,t]));

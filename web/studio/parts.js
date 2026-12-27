@@ -106,7 +106,7 @@ function editorTools(){
       pair(btn('duplicateBar','Ещё такт'),btn('clear','Очистить'))+
       (sliced()?'':'<p class="hint">Коснись пустой клетки для ввода. Нажми на ноту, чтобы изменить длину, силу, вероятность или повторы.</p>'):''}
     ${pair(btn('one:dup','Дубликат'),btn('add','+ Дорожка'))}
-    <p class="hint">${panel==='part'?'Партия относится к одной сцене.':panel==='fx'?'Цепочка общая для всех сцен. Кнопка с кривой рядом с ручкой открывает автоматизацию этой партии.':sliced()?'Метки и настройки пэдов относятся только к этой сцене.':current().sound?'Отдельный тембр для этой сцены. Эффекты общие.':'Звук общий для сцен без собственного тембра.'}</p></section>`
+    <p class="hint">${panel==='part'?'Партия относится к одной сцене.':panel==='fx'?'Цепочка общая для всех сцен. Ручки с ◆ действуют только в этой сцене. Кнопка с кривой открывает автоматизацию.':sliced()?'Метки и настройки пэдов относятся только к этой сцене.':current().sound?'Отдельный тембр для этой сцены. Эффекты общие.':'Звук общий для сцен без собственного тембра.'}</p></section>`
 }
 function slider(k,v,min,max,label,target=tid,step=1,display=v){
   return `<label class="slider"><span>${esc(label)}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${v}" aria-label="${esc(label)}" data-key="${k}" data-target="${target}"><output>${esc(display)}</output></label>`
@@ -296,6 +296,8 @@ document.addEventListener('input',e=>{
   if(gesture!==el){history(snapshot());gesture=el;$('#head [data-do=undo]').disabled=false}
   if(id==='project'){
     d[k]=value;send({type:'tempo',bpm:d.bpm,swing:d.swing});header();
+  }else if(k.startsWith('held.')){
+    display=editHeldFx(t,k.slice(5),value);
   }else if(k.startsWith('cut.')){
     const m=sliced();m.pads[padIndex][k.slice(4)]=value;
     display=value+(k==='cut.tune'?' ст.':'%');

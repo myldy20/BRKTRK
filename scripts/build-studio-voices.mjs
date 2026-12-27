@@ -10,6 +10,7 @@ export function studioVoices() {
   const notices = ['ChooChoo-MIT.txt', 'Strings-MIT.txt'].map(read).join('\n');
   const shared = read('voice.js');
   return '// SPDX-License-Identifier: GPL-3.0-only\n' + notices.split('\n').map(line => '// '+line).join('\n') + '\n' +
+    read('../studio/acoustic.js') + '\n' +
     'globalThis.BrkVoices = Object.freeze({\n' + [...banks, ...studioBanks].map(spec =>
       spec.id + ': (()=>{\nconst spec=' + JSON.stringify(spec) + ';\n' +
       shared + '\n' + read((studioBanks.includes(spec) ? '../studio/' : '') + spec.id + '.js') + '\nreturn {spec,Voice};\n})()'

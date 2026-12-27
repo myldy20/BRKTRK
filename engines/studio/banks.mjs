@@ -69,4 +69,20 @@ const prism=bank('prism','Prism',[
   ['Slow Glass',{table:'Гласные',position:.67,contour:.21,detune:.38,width:.89,sub:.04,
     tone:.72,sweep:.53,speed:'4 такта',attack:.73,release:.9,drive:.04}]
 ]);
-export const studioBanks=[fm4,prism];
+const steel=bank('steel','Steel',[
+  control('mute','Глушение',.08),control('auto','Авто по длине',.85),
+  control('tone','Яркость',.69),control('body','Корпус',.33),
+  control('pick','Место удара',.33),control('pickup','Датчик',.4),
+  control('hard','Медиатор',.68),control('ring','Звон',.55),
+  control('scatter','Разброс',.45),control('double','Дубль',.42)
+],[.014,.68,.81,.34,'0',.84],[
+  ['Bridge',{pick:.16,pickup:.25,body:.24,tone:.84,hard:.84}],
+  ['Palm Cut',{mute:.49,auto:.8,ring:.46,attack:0,release:.27,body:.47,tone:.72}],
+  ['Neck Glass',{pick:.48,pickup:.83,auto:.4,tone:.71,body:.32,ring:.77,hard:.54,release:.47}],
+  ['Dry Funk',{pick:.22,pickup:.53,hard:.94,ring:.42,mute:.22,auto:1,release:.21,sustain:.53}],
+  ['Wide Lead',{double:.73,pick:.35,pickup:.46,auto:.06,tone:.61,body:.4,ring:.9,scatter:.76,release:.5}],
+  ['Picked Bass',{body:.64,double:0,pick:.26,pickup:.52,hard:.94,ring:.78,auto:.57,release:.29,tone:.62}],
+  ['Finger Bass',{body:.89,double:0,pick:.55,pickup:.7,hard:.3,ring:.76,auto:.23,release:.36,tone:.36}],
+  ['Dead String',{body:.42,hard:1,pick:.12,pickup:.22,mute:.84,auto:.6,tone:.38,release:.25}]
+]);
+export const studioBanks=[fm4,prism,steel];
