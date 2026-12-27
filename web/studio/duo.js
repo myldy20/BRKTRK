@@ -6,7 +6,7 @@ globalThis.StudioDuo=(()=>{
   const S=Studio,{range,clamp}=S;
   const kick=p=>p===35||p===36;
   const pitched=t=>t.engine!=='kit'&&t.engine!=='sample';
-  const nominalBass=t=>t.engine==='bass'||/bass|бас|808/i.test(t.name);
+  const nominalBass=t=>t.engine==='bass'||t.engine==='acid'||/bass|бас|808|303/i.test(t.name+' '+(S.spec(t.engine)?.presets[t.preset]?.name||''));
   function active(s,id){
     const end=Math.min(s.bars*32,S.cycle(s,id));
     return S.read(s,id).notes.some(n=>n[4]&&n[0]<end);
@@ -41,13 +41,18 @@ globalThis.StudioDuo=(()=>{
     }
     return bars;
   }
-  function harmony(groove,fallback){
+  function harmony(groove,fallback,tonic){
     // Recognise complete major and minor triads even when the root is
     // above the fifth. For dyads or ambiguous stacks keep the lowest note.
-    function chord({p,tones}){
+    function chord({p,tones,voices}){
       const has=i=>tones&(1<<(i%12));
       const candidates=range(12).filter(i=>has(i)&&has(i+7)&&(has(i+3)||has(i+4)));
-      return candidates.length===1?candidates[0]:p;
+      if(candidates.length===1)return candidates[0];
+      // A repeated tonic above a moving low voice can form an incomplete
+      // seventh or a suspended chord. Don't follow every guitar inversion.
+      if(tonic!==undefined&&voices>1&&has(tonic)&&
+         (has(tonic+3)||has(tonic+4)||has(tonic+7)||has(tonic+10)))return tonic;
+      return p;
     }
     let root=fallback;
     const roots=[];
@@ -200,33 +205,73 @@ globalThis.StudioDuo=(()=>{
       hit(i,open?46:drive&&bar%4>=2?51:42,(i%8===0?81:on?65:46)+(accent?14:0),on?0:3);
     }
   }
-  // A chord root, an octave echo, a fifth in the gap, or a short
-  // approach to the NEXT harmony. Clamp gates against actual swung onsets.
+  // Pick a short contour once per phrase. A beam of possible bass lines
+  // competes on anchor notes, response to the kick, voice leading, room
+  // before a fill and the landing on the NEXT chord.
+  function bassPath(events,roots,rand,variation,bar){
+    const contours=[[0,7,12,7,0,10,7,0],[0,12,7,0,3,5,7,5],
+      [0,0,7,10,12,7,5,3],[0,5,7,0,12,10,7,0],[0,3,5,7,0,12,7,5]];
+    const theme=contours[(variation+Math.floor(bar/4))%contours.length];
+    let beam=[{cost:0,path:[]}];
+    for(const [j,e] of events.entries()){
+      const root=roots[e.pos],last=j===events.length-1;
+      const target=roots[(events[j+1]?.pos??((bar+1)*32))%roots.length];
+      const fixed=j===0||e.change;
+      const options=new Set([root]);
+      if(!fixed){
+        for(const off of [7,12,...(e.shared?[]:[5,...e.colour])])
+          if(root+off<=51)options.add(root+off);
+        if(e.pickup)options.add(target+(root>target?1:-1));
+      }
+      const want=theme[(j+(bar%2&&e.i>=16?2:0))%theme.length];
+      const next=[];
+      for(const pitch of options){
+        const interval=pitch-root;
+        const taste=rand()*1.42+(interval===want?1.5:0)+
+          (interval===0?(e.shared?1.72:.55):interval===7?.48:interval===12?.63:0)+
+          (e.pickup&&Math.abs(pitch-target)===1?1.56:0);
+        for(const candidate of beam){
+          const before=candidate.path.at(-1),leap=Math.abs(pitch-(before??root));
+          const repeat=leap===0&&j>0;
+          const cost=candidate.cost-taste+Math.max(0,leap-7)*.12+
+            (repeat?(candidate.path.at(-2)===pitch?2.95:e.shared?.4:1.26):0)+
+            (last?Math.min(12,Math.abs(pitch-target))*.06:0)+
+            (j>1&&pitch===candidate.path.at(-2)&&leap>=10?.75:0);
+          next.push({cost,path:[...candidate.path,pitch]});
+        }
+      }
+      next.sort((a,b)=>a.cost-b.cost);
+      beam=next.slice(0,7);
+    }
+    return beam[0].path;
+  }
   function bassist(f,plan,rand,out){
     const {bar,roots,drums,riff,density,style,ending,transpose,swing}=f;
+    let tones=0;
     const events=plan.b.map(i=>{
       const pos=bar*32+i,shared=plan.k.includes(i);
       const dt=(drums.get(i)||riff.get(i))?.dt??(shared?0:3);
       const at=pos*60+(pos?dt:Math.max(0,dt))+(i&2?Math.round(1.2*swing):0);
-      return {pos,i,shared,dt,at};
+      for(const [x,n] of riff)if(x<=i)tones=n.tones;
+      const major=!!(tones&(1<<((roots[pos]+4)%12)));
+      const colour=f.scale?[3,4,9,10].filter(n=>f.scale.includes((roots[pos]+n-f.key)%12)):
+        [major?4:3,major?9:10];
+      return {pos,i,shared,dt,at,colour,
+        change:riff.has(i)&&roots[pos-1]!==roots[pos]};
     });
-    for(const [index,{pos,i,shared,dt,at}] of events.entries()){
-      const distance=(events[index+1]?.at??((bar*32+ending)*60-(ending===32?30:0)))-at;
-      const root=roots[pos],next=roots[(pos+32-i)%roots.length];
-      let p=root;
-      if(i>=28&&bar%2&&ending===32&&!riff.has(i)&&!shared){
-        // Only use a chromatic approach on a short pickup. Otherwise
-        // anticipate the next chord without a long dissonance.
-        p=distance<=124?next+(root>next?1:-1):next;
-      }else if(i&&!shared&&(!riff.has(i)||roots[pos-1]===root)){
-        const r=rand();
-        if(r<.34)p+=12;
-        else if(r<.62)p+=7;
-      }
-      const bridge=plan.k.some(k=>k>i&&k<(plan.b[index+1]??ending));
-      const gate=bridge?.96:style==='drive'?.67:style==='half'?.91:.87-(i%4?density*.32:0);
-      const v=(i===0?116:shared?103:82)+beat(i)*6+rand()*8-4;
-      out.push(note(pos,p+transpose,v,dt,Math.max(1,Math.floor(Math.min(distance-4,gate*distance)))));
+    for(const [j,e] of events.entries()){
+      const following=events[j+1];
+      const boundary=(bar*32+ending)*60-(ending===32?30:0);
+      e.distance=(following?.at??boundary)-e.at;
+      e.pickup=!e.shared&&!e.change&&e.distance<=140&&(following?.change||e.i>=26);
+    }
+    const path=bassPath(events,roots,rand,f.variant,bar);
+    for(const [j,{pos,i,shared,dt,distance}] of events.entries()){
+      const bridge=plan.k.some(k=>k>i&&k<(plan.b[j+1]??ending));
+      const short=!shared&&(i%4||path[j]>roots[pos]+8);
+      const gate=bridge?.96:short?.47+.15*rand():style==='drive'?.66:style==='half'?.94:.88-density*.09;
+      const v=(i===0?116:shared?104:short?76:88)+beat(i)*6+rand()*10-5;
+      out.push(note(pos,path[j]+transpose,v,dt,Math.max(1,Math.floor(Math.min(distance-4,gate*distance)))));
     }
   }
   function compose(d,s,o){
@@ -238,7 +283,7 @@ globalThis.StudioDuo=(()=>{
        keep&&!active(s,o[keep]))throw Error('Проверь дорожки дуэта');
     const stats=profile(d,kit,bass),groove=pulses(s,guide);
     const kicks=pulses(s,kit,kick),low=pulses(s,bass),hands=pulses(s,kit,p=>!kick(p));
-    const roots=harmony(groove,o.root),plans=[],drumNotes=[],bassNotes=[];
+    const roots=o.roots||harmony(groove,o.root),plans=[],drumNotes=[],bassNotes=[];
     const swing=bass&&track(bass).swing>=0?track(bass).swing:d.swing;
     const transpose=bass?(2-Math.round((S.sound(s,track(bass)).params.octave??.5)*4))*12:12;
     const speed=clamp(1-(d.bpm-165)/320,.78,1);
@@ -253,7 +298,8 @@ globalThis.StudioDuo=(()=>{
         tail&&!bassRun&&density>=.25?(last&&density>.5?26:28):32;
       const back=keep==='kit'?sorted(hands[bar]).filter(i=>[38,40].includes(hands[bar].get(i).p)):
         style==='half'?[16]:[8,24];
-      const f={bar,bars:s.bars,style,back,keep,density,dialogue,roots,ending,stats,swing,transpose,
+      const f={bar,variant:o.variant,bars:s.bars,style,back,keep,density,dialogue,roots,ending,stats,swing,transpose,
+        key:o.root,scale:o.scale,
         riff:groove[bar],drums:keep==='kit'?kicks[bar]:new Map(),low:keep==='bass'?low[bar]:new Map(),
         prev:plans[bar-2]||plans[bar-1]};
       const plan=pairBar(f,rand);plans.push(plan);
@@ -296,5 +342,5 @@ globalThis.StudioDuo=(()=>{
     }
     return result;
   }
-  return {active,pitched,defaults,profile,pulses,compose,preview,apply,kick};
+  return {active,pitched,defaults,profile,pulses,compose,preview,apply,kick,nominalBass,random,harmony};
 })();

@@ -133,7 +133,7 @@ function download(blob=new Blob([JSON.stringify(d)],{type:'application/json'}),e
   document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),45000);
 }
 function replaceProject(next){
-  stop();modal.close();history(snapshot());d=next;sid=d.scenes[0].id;tid=d.tracks[0]?.id;
+  stop();modal.close();history(snapshot());d=next;riff=null;lesson=null;sid=d.scenes[0].id;tid=d.tracks[0]?.id;
   page='tracks';mode='loop';bar=0;livePlayer=null;solo.clear();filter='';chosen.clear();selecting=false;clipboard=null;
   sync(true);save();draw();window.scrollTo(0,0)
 }
@@ -285,6 +285,7 @@ function clock(e){
     }else if($('#timer'))$('#timer').textContent=timecode(elapsed);
     return
   }
+  if(idea?.on&&e.ticket===ticket)return ideaClock(e.step);
   if(duet&&duet.on&&e.ticket===ticket)return duetClock(e.step);
   if(!playing||e.ticket!==ticket)return;
   if(e.tapId===tid&&page==='edit'&&panel==='fx')paintReduction(e.reduction);
@@ -543,6 +544,9 @@ function navigate(value){
   }
 }
 function action(cmd,id,arg,el,e){
+  if(cmd==='riff')return riffAction(id,arg);
+  if(cmd==='idea')return ideaAction(id);
+  if(cmd==='close'&&idea)return endIdea(false);
   if(cmd==='duo')return duetAction(id,arg);
   if(cmd==='close'&&duet)return endDuet(false);
   if(cmd.startsWith('fx')&&cmd!=='fx')return fxPanel(cmd,id,arg);

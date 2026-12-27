@@ -451,3 +451,78 @@ dialog.duet section{gap:11px;padding:13px 16px 0;grid-template-columns:minmax(0,
  #duetPlot{row-gap:2px}
  .duetRanges{gap:0}
 }
+
+/* One bar, two thumb-sized rows. The pad letters stay stable while editing. */
+#riffEditor{display:grid;gap:9px;grid-template-columns:minmax(0,1fr)}
+.rTop,.rActions,.rTools,.rBottom{gap:5px}
+.rTop button,.rActions button,.rBottom button{min-height:41px;white-space:nowrap;padding:0 8px;font-size:.84rem}
+.rTop .ico{width:38px;min-width:36px;background:#222c38}
+.rTop .bare{font-size:.96rem;min-width:52px}
+.riffGrid,.riffBank{display:grid;gap:5px;grid-template-columns:repeat(8,minmax(0,1fr))}
+.riffCell{position:relative;flex-direction:column;min-height:54px;padding:3px 0 6px;border-radius:8px;
+ gap:1px;background:#202a37;color:var(--ink);user-select:none;-webkit-user-select:none}
+.riffCell:nth-child(4n+1){background:#334051}
+.riffCell small{font-size:.7rem;font-weight:500}
+.riffCell:nth-child(4n+1) small{font-weight:800;color:var(--ink)}
+.riffCell strong{font-size:.85rem;min-height:16px}
+.riffCell.filled{background:color-mix(in srgb,var(--pad) 24%,#121a25);color:var(--pad);touch-action:none}
+.riffCell em{position:absolute;top:0;right:2px;font-size:.85rem;font-weight:800;font-style:normal}
+.riffCell i{position:absolute;bottom:1px;left:0;width:var(--fill);height:4px;border-radius:4px;background:var(--pad)}
+.riffCell.ghost{background:#131b25;border:1px dashed var(--pad);color:var(--pad)}
+.riffCell.wrong{border-color:#ff8989;background:#59333d}
+.riffCell.chosen{outline:2px solid var(--ink)}
+.riffCell.dot:after{content:"";height:5px;width:5px;border-radius:50%;background:white;position:absolute;left:3px;top:6px}
+.riffCell.now,.riffCell.stretch{background:#f3fff7;color:#101722}
+.riffCell.now small,.riffCell.stretch small{color:#253247}
+.rActions .grow{color:var(--c)}
+.rActions{min-height:41px}
+.rActions>small{font-size:.86rem;text-align:center;flex:1}
+.rActions .ico{min-width:38px;width:38px}
+.rTools{padding-top:2px;border-top:1px solid var(--line)}
+.rTools .bare{font-size:.94rem;min-height:37px;padding:0 5px}
+.rTools .lesson{font-size:.76rem;min-height:36px;padding:4px 5px;color:var(--mint);background:#1d3632}
+.riffBank{grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.riffKey{display:grid;grid-template-columns:auto 1fr;text-align:left;gap:2px 4px;min-height:60px;
+ padding:6px 8px;background:color-mix(in srgb,var(--pad) 10%,#10161e);color:var(--pad);
+ border:1px solid color-mix(in srgb,var(--pad) 29%,#10161e)}
+.riffKey b{font-size:1.02rem}
+.riffKey span{font-size:.77rem;text-align:right;white-space:nowrap}
+.riffKey small{grid-column:span 2;font-size:.74rem;text-align:center}
+.riffKey.armed{background:var(--pad);color:#0f1920}
+.riffKey.armed small{color:#0f1920}
+.rBottom button{flex:1;min-width:0;padding:0 4px;font-size:.8rem}
+@media(max-width:410px){
+ .riffKey{gap:1px 3px;padding:5px 4px;min-height:54px}
+ .riffKey span{font-size:.71rem}
+ .riffGrid,.riffBank{gap:4px}
+ .rActions button,.rTop button{padding:0 5px;font-size:.8rem}
+}
+@media(max-height:775px){
+ #riffEditor{gap:6px}
+ .editor:has(#riffEditor) .top,.editor:has(#riffEditor) .tabs{margin-bottom:6px}
+ .riffKey{min-height:47px;padding-block:3px}
+ .riffCell{min-height:47px}
+}
+
+/* Preview in context. Moving notes stay visible above the apply actions. */
+.ideaModal section{gap:11px;grid-template-columns:minmax(0,1fr)}
+.ideaOptions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.ideaModal label{display:grid;gap:4px;min-width:0}
+.ideaModal select{font-size:.88rem}
+.ideaModal label:has([data-idea=lock]){display:flex;align-items:center;gap:12px}
+.ideaModal [data-idea=lock]{flex:1}
+#ideaPlot{padding:10px 11px 3px;background:#0e141c;border:1px solid #2c3c50;border-radius:12px}
+#ideaPlot b{font-size:.85rem}
+#ideaPlot svg{display:block;width:100%;margin-top:3px}
+.ideaListen button{flex:1;min-height:44px;padding:0 6px}
+.ideaGenerate button{min-height:48px}
+.ideaGenerate .ico{background:#233040}
+.ideaCommit{display:flex;gap:8px}
+.ideaCommit button{min-height:45px;flex:1}
+.ideaCommit .grow{color:var(--mint);background:#1f3b35;border-color:#3b6c60}
+#ideaSettings{display:grid;min-width:0;background:#111922;padding:0 11px;border-radius:10px}
+#ideaSettings summary{font-size:.82rem;cursor:pointer;line-height:20px;padding:13px 0;color:#c1d2e0}
+#ideaSettings label{padding-bottom:7px}
+#ideaSettings .ideaRange{display:flex;align-items:center;gap:10px;color:var(--dim)}
+.ideaRange input{flex:1}
+@media(max-height:755px){.ideaModal section{gap:8px;padding:12px 14px}.ideaHelp{font-size:.76rem}}

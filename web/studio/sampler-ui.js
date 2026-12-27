@@ -289,7 +289,7 @@ function slicePart(){
       btn('pad:write','Ввод по шагам',writing?'on':'soft')}</div>
     ${padBank(m,padIndex)}
     <small>${writing?'Коснись пэда, чтобы записать его на выбранный шаг.':playing?'Играй поверх партии. Чтобы заменить удар, коснись шага.':'Нажми на шаг, потом на пэд для замены удара.'}</small>
-    ${pair(btn('slice:ideas','Переставить'),btn('slice:sound','Настроить слайс'))}
+    ${pair(btn('ideas','Идеи','on'),btn('slice:ideas','Переставить'))+btn('slice:sound','Настроить слайс','soft')}
     <div class="row"><small>${esc(scene().name)} · ${m.pads.length} слайсов</small>${btn('barloop',ico('loop',16)+' Такт',mode==='bar'?'on':'soft')}</div>
     </div>`;
 }

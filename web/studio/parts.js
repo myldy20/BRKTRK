@@ -21,7 +21,7 @@ function enter(id,index,tab){
   if(!byId(id))return;
   modal.close();expandedFx='';soundPage='pad';operator=1;tid=id;bar=index;page='edit';panel=tab;selecting=false;chosen.clear();
   if(mode==='song')setMode('loop');
-  resetEditor();draw();window.scrollTo(0,0);
+  resetEditor();startRiff();draw();window.scrollTo(0,0);
 }
 function chooseEngine(replace){
   popup(replace?'Сменить инструмент':'Добавить дорожку',
@@ -87,13 +87,14 @@ function switcher(){
 }
 function editor(){
   const t=track();
+  if(hasRiff()&&(riff?.tid!==tid||riff?.sid!==sid||riff?.engine!==t.engine))startRiff();
   return `<section class="surface editor" style="--c:${color(t)}">
     <div class="row top">${ib('page:tracks','tracks','Все дорожки')+
       btn('switcher',esc(t.name)+ico('scenes',16),'bare grow','Выбрать дорожку')+
       ib('hear','speaker','Послушать')+ib('trackMenu','more','Управление дорожкой')}</div>
     <div class="tabs">${[['part','Партия'],['sound','Звук'],['fx','Эффекты']].map(([id,name])=>btn('tab:'+id,name,id===panel?'on':'')).join('')}</div>
     ${current().silent?btn('silent',ico('mute',16)+' Включить в этой сцене','full danger'):''}
-    ${panel==='part'?(sliced()?slicePart():piano()):panel==='sound'?soundPanel():effects()}
+    ${panel==='part'?(sliced()?slicePart():hasRiff()&&riff.mode?riffPanel():piano()):panel==='sound'?soundPanel():effects()}
   </section>`
 }
 function editorTools(){
@@ -104,7 +105,7 @@ function editorTools(){
     ${panel==='part'&&sliced()&&current().notes.length?btn('slice:bounce',ico('wave')+' Снять такт в сэмплер','soft'):''}
     ${panel==='part'?pair(btn('copy','Копия такта'),btn('paste','Вставить','','',clipboard?'':'disabled'))+
       pair(btn('duplicateBar','Ещё такт'),btn('clear','Очистить'))+
-      (sliced()?'':'<p class="hint">Коснись пустой клетки для ввода. Нажми на ноту, чтобы изменить длину, силу, вероятность или повторы.</p>'):''}
+      (hasRiff()&&riff.mode?'<p class="hint">Выбери пэд, затем касайся пустых шагов. Потяни удар вправо для длины. Двойное касание открывает правку.</p>':sliced()?'':'<p class="hint">Коснись пустой клетки для ввода. Нажми на ноту, чтобы изменить длину, силу, вероятность или повторы.</p>'):''}
     ${pair(btn('one:dup','Дубликат'),btn('add','+ Дорожка'))}
     <p class="hint">${panel==='part'?'Партия относится к одной сцене.':panel==='fx'?'Цепочка общая для всех сцен. Ручки с ◆ действуют только в этой сцене. Кнопка с кривой открывает автоматизацию.':sliced()?'Метки и настройки пэдов относятся только к этой сцене.':current().sound?'Отдельный тембр для этой сцены. Эффекты общие.':'Звук общий для сцен без собственного тембра.'}</p></section>`
 }
@@ -134,6 +135,7 @@ function piano(){
     ${btn('bars','Такт '+(bar+1)+' / '+count,'soft')+btn('grid','1/'+(32/zoom),'soft')+
        btn('clip',length()/2+' ш.','soft','Длина партии и свинг')+ib('ideas','wave','Идеи')}
     </div>
+    ${hasRiff()?'<div class="row">'+btn('riff:open','К риффу','on grow')+btn('riff:capture','На пэд','soft','',n?'':'disabled')+'</div>':''}
     <div class="pages">${range(4/zoom).map(i=>btn('part:'+i,zoom===2?['Доли 1–2','Доли 3–4'][i]:'Доля '+(i+1),part===i?'on':'','',''+(bar*32+i*8*zoom>=length()?'disabled':''))).join('')}</div>
     <div class="scroll" id="gridScroll"><div class="line marks"><small>${isKit()?'Ритм':'Ноты'}</small>${range(8).map(i=>`<small data-x="${from+i*zoom}">${part*8+i+1}</small>`).join('')}</div>${cells}</div>
     ${t.engine==='sample'?btn('slice:open',ico('wave')+' Нарезать на слайсы','full'):''}
@@ -145,6 +147,7 @@ function piano(){
     <p class="hint">${esc(s.name)} · ${esc(sub(t))}${current().length?' · цикл '+length()/2+' шага':''}</p>`
 }
 function paintPart(){
+  if($('#riffEditor'))return riffPaint();
   const x=playing&&track()?Math.floor(step%length()/zoom)*zoom:-1;
   for(const el of $$('#gridScroll [data-x]'))el.classList.toggle('now',+el.dataset.x===x);
   $$('.pages button').forEach((el,i)=>el.classList.toggle('nowPage',i===Math.floor((x-bar*32)/(zoom*8))));
@@ -169,7 +172,7 @@ function clipDialog(){
     modal.close();change(()=>{Studio.clip(scene(),tid).length=v;resetEditor()})
   }
 }
-function ideas(){
+function legacyIdeas(){
   const sources=d.tracks.filter(t=>t.id!==tid).sort((a,b)=>(b.engine==='kit')-(a.engine==='kit'));
   popup('Идеи для такта',btn('duo',ico('wave')+' Дуэт · бас и ударные на всю сцену','on')+(current().notes.length?btn('slice:bounce',ico('wave')+' Снять такт в сэмплер'):'')+(!isKit()&&sources.length?`<h3>Подхватить ритм</h3>
     ${option('reference',sources[0].id,'По партии',sources.map(t=>[t.id,t.name]))}
@@ -228,6 +231,7 @@ function editAction(cmd,id,arg){
       popup(s.name,`<div class="bars">${range(barMaxSafe()).map(i=>btn('bar:'+i,i+1,i===bar?'on':'')).join('')}</div>`+
         btn('duplicateBar','Скопировать в новый такт')+btn('length','Длина сцены'));break;
     case 'bar':
+      if(hasRiff()&&riff.mode)return riffBar(i);
       modal.close();bar=i;resetEditor();draw();
       if(playing&&mode==='bar')play(sid,bar);break;
     case 'barloop':
@@ -337,7 +341,7 @@ function commitGesture(){
 }
 document.addEventListener('change',e=>{
   const el=e.target;commitGesture();
-  const key=el.dataset.menu;if(!key||key==='reference')return;
+  const key=el.dataset.menu;if(!key||key==='reference'||key.startsWith('riff'))return;
   const t=track(),v=el.value;
   if(key==='preset')return applyPatch(v);
   change(()=>{

@@ -502,7 +502,7 @@
       tap("undo");tap("undo");tap("undo");tap("undo");
       tap("page:tracks");
       assert(ui.querySelectorAll(".lane").length===3,"Resampling did not undo cleanly");
-      tap("add");tap("create:fm:0");tap("cell:0:60");
+      tap("add");tap("create:fm:0");tap("riff:notes");tap("cell:0:60");
       assert(ui.querySelector(".cell.hit"), "No note after Studio edit");
       tap("tab:fx");
       assert(ui.querySelector("[data-menu=source]"), "Sidechain picker missing");
@@ -546,11 +546,16 @@
       kitMenu.value="1";
       kitMenu.dispatchEvent(new studio.contentWindow.Event("change",{bubbles:true}));
       assert(ui.querySelector('[data-menu="p.shell"]').value==="1","Acoustic selection lost");
-      tap("page:tracks");tap("add");tap("create:steel:0");tap("cell:0:40");
+      tap("page:tracks");tap("add");tap("create:steel:0");tap("riff:pad:0");tap("riff:step:0");
+      assert(ui.querySelector(".riffCell.filled"),"Riff editor did not stamp a chord");
       tap("tab:sound");
       assert(ui.querySelector('#soundPad')&&ui.querySelector('[data-key="p.auto"]'),"Steel mute controls missing");
       tap("tab:fx");tap("fxAdd");tap("fxCreate:amp");
       assert(ui.querySelector('[data-key="fx.u3.gain"]'),"Missing amplifier gain");
+      tap("page:tracks");tap("add");tap("create:acid:0");tap("ideas");tap("idea:generate");
+      assert(ui.querySelector('#ideaPlot rect'),"Missing generated phrase");
+      tap("idea:apply");
+      assert(ui.querySelector('.riffCell.filled')&&ui.querySelector('[data-do="riff:slide"]'),"303 phrase missing from editor");
       studio.remove();
 
       result.dataset.diagnostics = JSON.stringify({

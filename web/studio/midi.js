@@ -12,6 +12,7 @@ globalThis.StudioMidi = (()=>{
     if(t.channel===9||/drum|барабан|ударн|перкус|percuss/.test(name))return 'kit';
     if(/keys|piano|клавиш|роял/.test(name))return 'phase';
     if(/^wire\b/.test(name))return 'wire';
+    if(/^303\b|acid/i.test(name))return 'acid';
     if(/^808\b/.test(name))return 'bass';
     if((p>=26&&p<=30)||p===33||p===34)return 'steel';
     if(p>=32&&p<40||/bass|бас/.test(name))return 'bass';
@@ -196,7 +197,7 @@ globalThis.StudioMidi = (()=>{
       if(ch!==9){
         channel++;
         const program=t.engine==='steel'?steelProgram(t):
-          ({bass:33,wire:27,swarm:50,chip:80,phase:5,fm:4,fm4:5,prism:89,vox:54,sample:0})[t.engine];
+          ({bass:33,acid:38,wire:27,swarm:50,chip:80,phase:5,fm:4,fm4:5,prism:89,vox:54,sample:0})[t.engine];
         add(0,[192|ch,program]);
       }
       start=0;

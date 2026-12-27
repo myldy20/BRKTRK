@@ -85,4 +85,17 @@ const steel=bank('steel','Steel',[
   ['Finger Bass',{body:.89,double:0,pick:.55,pickup:.7,hard:.3,ring:.76,auto:.23,release:.36,tone:.36}],
   ['Dead String',{body:.42,hard:1,pick:.12,pickup:.22,mute:.84,auto:.6,tone:.38,release:.25}]
 ]);
-export const studioBanks=[fm4,prism,steel];
+const acid=bank('acid','303',[
+  control('tone','Срез',.42),control('resonance','Резонанс',.79),
+  control('sweep','Глубина',.69),control('fall','Спад фильтра',.48),
+  control('accent','Акцент',.78),control('glide','Слайд',.53),
+  control('shape','Пила → квадрат',.07),control('drive','Перегруз',.36)
+],[.018,.62,.91,.34,'0',.82],[
+  ['Lime',{tone:.37,resonance:.83,sweep:.73}],
+  ['Pulse',{shape:.97,tone:.31,fall:.62,resonance:.68,drive:.5}],
+  ['Rubber',{glide:.73,fall:.36,tone:.43,resonance:.88,sweep:.49}],
+  ['Underpass',{tone:.22,sweep:.56,shape:.4,drive:.28,resonance:.42,fall:.7}],
+  ['Siren',{tone:.56,resonance:.96,drive:.6,fall:.31,sweep:.74}],
+  ['Copper',{shape:.74,tone:.47,resonance:.78,accent:.96,drive:.71,fall:.56}]
+]);
+export const studioBanks=[fm4,prism,steel,acid];
