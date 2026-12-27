@@ -478,6 +478,17 @@
         button.click();
       };
       // The smoke runner uses a disposable Chrome profile.
+      tap("edit:t2");tap("slice:bounce");tap("cut:mode:8");tap("cut:build");
+      assert(ui.querySelectorAll(".slicePad").length===8, "Missing resampled pad bank");
+      tap("pad:step:4");tap("pad:hit:6");
+      assert(ui.querySelector('[data-do="pad:step:4"]').getAttribute("aria-label").includes("07"), "Step input missed pad 7");
+      tap("tab:sound");tap("pad:hit:1");tap("slice:reverse");tap("slice:open");
+      tap("cut:next");tap("cut:plus");tap("cut:keep");
+      assert(ui.documentElement.scrollWidth<=width,"Sampler overflows");
+      tap("page:live");tap("perform:open");tap("perform:hit:0");tap("perform:close");
+      tap("undo");tap("undo");tap("undo");tap("undo");
+      tap("page:tracks");
+      assert(ui.querySelectorAll(".lane").length===3,"Resampling did not undo cleanly");
       tap("add");tap("create:fm:0");tap("cell:0:60");
       assert(ui.querySelector(".cell.hit"), "No note after Studio edit");
       tap("tab:fx");

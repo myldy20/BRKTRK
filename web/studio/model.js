@@ -14,7 +14,7 @@ globalThis.Studio = (() => {
     fm4: ['FM-4','Четыре оператора и четыре схемы',48],
     prism: ['Prism','Движение по волновым таблицам',60],
     vox: ['Formant','Формантный синтез',60],
-    sample: ['Сэмплер','Аудиофайл с устройства',60]
+    sample: ['Сэмплер','Файл, слайсы и пэды',60]
   };
   const kit = {35:'Бочка 2',36:'Бочка',37:'Обод',38:'Малый',39:'Хлопок',40:'Снэр 2',41:'Том 1',42:'Хэт',43:'Низ.',44:'Педаль',
     45:'Том',46:'Откр.',47:'Том 4',48:'Верх.',49:'Крэш',50:'Том 6',51:'Райд',53:'Чашка',57:'Крэш 2'};
@@ -222,10 +222,11 @@ globalThis.Studio = (() => {
       if(typeof id!=='string'||!/^([tsa])[1-9]\d*$/.test(id)||id[0]!==prefix||Number(id.slice(1))>=d.next||ids.has(id))return false;
       ids.add(id);return true;
     }
+    const frames=new Map();
     for(const [id,a] of Object.entries(d.assets)){
       if(!take(id,'a')||!obj(a)||!title(a.name)||typeof a.data!=='string'||!a.data.length||a.data.length>768000||
         a.data.length%4||!/^[A-Za-z0-9+/]+={0,2}$/.test(a.data))return false;
-      try{if(atob(a.data).length%2)return false}catch{return false}
+      try{const n=atob(a.data).length;if(n%2)return false;frames.set(id,n/2)}catch{return false}
     }
     for(const t of d.tracks){
       if(!obj(t)||!StudioFX.validTrack(t)||!take(t.id,'t')||!title(t.name)||!int(t.color,0,palette.length-1)||typeof t.mute!=='boolean'||
@@ -242,6 +243,9 @@ globalThis.Studio = (() => {
       if(!obj(s)||!take(s.id,'s')||!title(s.name)||!int(s.bars,1,64)||!obj(s.clips))return false;
       for(const [id,c] of Object.entries(s.clips)){
         if(!isTrack(id)||!obj(c)||!int(c.length,0,2048)||!Array.isArray(c.notes)||!StudioFX.validLanes(tracks.get(id),c.lanes))return false;
+        if(c.silent!==undefined&&typeof c.silent!=='boolean')return false;
+        if(c.slices!==undefined&&(tracks.get(id).engine!=='sample'||
+           !StudioSlices.valid(c.slices,frames.get(tracks.get(id).asset))))return false;
         if(c.sound!==undefined&&(!validSound(c.sound)||c.sound.engine!==tracks.get(id).engine||
           !int(c.sound.preset,-1,(spec(c.sound.engine)?.presets.length||0)-1)))return false;
         const keys=new Set();
@@ -250,7 +254,8 @@ globalThis.Studio = (() => {
              (n.length===8&&(!int(n[6],-30,59)||!int(n[7],1,122880)))||
              !int(n[0],0,2047)||!int(n[1],0,127)||
              !int(n[2],1,2048)||!int(n[3],1,127)||!int(n[4],0,100)||!int(n[5],1,4))return false;
-          const key=n[0]*128+n[1];if(keys.has(key))return false;keys.add(key);
+          if(c.slices&&(n[1]<60||n[1]>=60+c.slices.pads.length))return false;
+          const key=c.slices?n[0]:n[0]*128+n[1];if(keys.has(key))return false;keys.add(key);
         }
       }
     }

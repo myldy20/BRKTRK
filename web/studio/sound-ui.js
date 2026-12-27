@@ -70,8 +70,8 @@ function soundPanel(){
   const at=key=>params.find(p=>p.id===key);
   const buttons=[['pad','Тембр'],['osc','Синтез'],['env','Огибающая']];
   let body='';
-  if(id==='sample')body=`<p>${esc(sub(t))}</p>${btn('create:sample:1','Другой файл')}<p class="hint">До 12 с, моно, 24 кГц. Исходная нота C4.</p>`;
-  else body=patchPicker(t);
+  if(id==='sample')return samplerSound(t,knob);
+  body=patchPicker(t);
   if(xy){
     const section=!bank&&soundPage==='env'?'pad':soundPage;
     body+='<div class="row soundPages">'+buttons.slice(0,bank?3:2).map(([k,s])=>
@@ -94,7 +94,7 @@ function soundPanel(){
       body+=params.filter(p=>!bank||p.group==='OSC').map(knob).join('');
     }
   }else body+=params.map(knob).join('');
-  const scope=id==='sample'?'':btn('soundScope',current().sound?'◆ Эта сцена':'Общий звук',
+  const scope=btn('soundScope',current().sound?'◆ Эта сцена':'Общий звук',
     current().sound?'soft on':'soft','Звук для сцены · '+scene().name);
   return `<div class="rack soundRack"><div class="row"><h2>${esc(engines[id][0])}</h2>
     ${scope}${btn('engine','Сменить','soft')}</div>

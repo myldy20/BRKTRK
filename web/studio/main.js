@@ -31,7 +31,7 @@ const pair=(a,b)=>`<div class="pair">${a}${b}</div>`;
 const pad=x=>String(x).padStart(2,'0');
 const color=t=>palette[t.color];
 function sub(t){
-  if(t.engine==='sample')return d.assets[t.asset]?.name;
+  if(t.engine==='sample')return (scene().clips[t.id]?.slices?'▦ ':'')+d.assets[t.asset]?.name;
   const patch=Studio.sound(scene(),t);
   const name=d.sounds?.[Studio.savedIndex(d,patch)]?.name||Studio.spec(t.engine)?.presets[patch.preset]?.name||engines[t.engine][0];
   return (patch===t?'':'◆ ')+name;
@@ -46,7 +46,7 @@ let recording=false,take=null,blocks=[],elapsed=0;
 const scene=()=>d.scenes.find(s=>s.id===sid);
 const byId=id=>d.tracks.find(t=>t.id===id);
 const track=()=>byId(tid);
-const audible=t=>solo.size?solo.has(t.id):!t.mute;
+const audible=t=>!scene().clips[t.id]?.silent&&(solo.size?solo.has(t.id):!t.mute);
 const matching=()=>d.tracks.filter(t=>(t.name+' '+engines[t.engine][0]+' '+sub(t)).toLowerCase().includes(filter.toLowerCase()));
 function say(text){
   const el=$('#notice');el.textContent=text;el.classList.add('show');clearTimeout(noticeId);
@@ -134,7 +134,7 @@ function download(blob=new Blob([JSON.stringify(d)],{type:'application/json'}),e
 }
 function replaceProject(next){
   stop();modal.close();history(snapshot());d=next;sid=d.scenes[0].id;tid=d.tracks[0]?.id;
-  page='tracks';mode='loop';bar=0;solo.clear();filter='';chosen.clear();selecting=false;clipboard=null;
+  page='tracks';mode='loop';bar=0;livePlayer=null;solo.clear();filter='';chosen.clear();selecting=false;clipboard=null;
   sync(true);save();draw();window.scrollTo(0,0)
 }
 $('#projectFile').onchange=async e=>{
@@ -194,6 +194,7 @@ function sync(assets=false){
   if(!track())tid=d.tracks[0]?.id;
   if(page==='edit'&&!track())page='tracks';
   bar=clamp(bar,0,scene().bars-1);
+  if(assets)for(const id of assetCache.keys())if(assetCache.get(id).raw!==d.assets[id]?.data)assetCache.delete(id);
   if(!node&&!fallback)return;
   if(assets){
     const values=[];
@@ -202,7 +203,6 @@ function sync(assets=false){
       const pcm=prev?.raw===o.data?prev.pcm:Studio.decode(o.data);
       assetCache.set(id,{raw:o.data,pcm});values.push([id,pcm]);
     }
-    for(const id of assetCache.keys())if(!Object.hasOwn(d.assets,id))assetCache.delete(id);
     send({type:'assets',values});
   }
   send({type:'load',doc:StudioAudio.prepare(d)});send({type:'solo',ids:[...solo]});
@@ -287,11 +287,12 @@ function clock(e){
   }
   if(!playing||e.ticket!==ticket)return;
   if(e.tapId===tid&&page==='edit'&&panel==='fx')paintReduction(e.reduction);
-  if(!e.playing){playing=false;queued=null;step=-1;bar=0;draw();return}
+  if(!e.playing){playing=false;queued=null;step=-1;bar=0;if(page==='edit')resetEditor();draw();return}
   if(!d.scenes.some(s=>s.id===e.scene))return;
-  const refresh=e.scene!==sid||queued!==e.queued;
+  const newScene=e.scene!==sid,refresh=newScene||queued!==e.queued;
+  lastSlice=e.slice;
   sid=e.scene;step=e.step;queued=e.queued;
-  if(refresh){bar=Math.floor(Math.max(0,step)/32);draw()}
+  if(refresh){bar=Math.floor(Math.max(0,step)/32);if(newScene&&page==='edit')resetEditor();draw()}
   else paint()
 }
 function setMode(value){mode=value;send({type:'mode',value})}
@@ -333,7 +334,7 @@ function map(t){
 function lane(t){
   const c=Studio.read(scene(),t.id),isSelected=chosen.has(t.id);
   return `<div class="lane ${audible(t)?'':'off'} ${isSelected?'selected':''}" style="--c:${color(t)}" data-track="${t.id}">
-  ${btn((selecting?'mark:':'edit:')+t.id,`<span class="identity"><b>${esc(t.name)}</b><small>${activeLines(c)?ico('curve',14):''}${esc(sub(t))}${c.length?' · '+c.length/2+' ш.':''}</small></span>
+  ${btn((selecting?'mark:':'edit:')+t.id,`<span class="identity"><b>${esc(t.name)}</b><small>${c.silent?'Без звука · ':''}${activeLines(c)?ico('curve',14):''}${esc(sub(t))}${c.length?' · '+c.length/2+' ш.':''}</small></span>
     <span class="pattern" style="--bars:${Math.min(scene().bars,8)}">${map(t)}</span>`,'laneOpen',(selecting?'Выбрать ':'Редактировать ')+t.name)}
   ${selecting?ib('mark:'+t.id,isSelected?'check':'select','Выбрать · '+t.name,isSelected?'lit':''):
     ib('mute:'+t.id,audible(t)?'speaker':'mute',(audible(t)?'Выключить ':'Включить ')+t.name)}
@@ -368,7 +369,7 @@ function mixerRow(t){
   return `<div data-track="${t.id}" class="mixerRow ${chosen.has(t.id)?'selected':''}" style="--c:${color(t)}">
     <div class="row">${btn((selecting?'mark:':'edit:')+t.id,esc(t.name),'bare grow')}
     ${btn('fx:'+t.id,'FX',activeLines(c)?'on':'soft')+btn('solo:'+t.id,'S','ico '+(solo.has(t.id)?'on':''),'Соло '+t.name)+
-      ib('mute:'+t.id,t.mute?'mute':'speaker','Звук '+t.name,t.mute?'danger':'')}</div>
+      ib('mute:'+t.id,audible(t)?'speaker':'mute','Звук '+t.name,audible(t)?'':'danger')}</div>
     ${c.lanes?.gain?.on?laneControl(t,'gain',FX.targets(t).get('gain')):slider('gain',t.gain,0,125,'Уровень',t.id)}</div>`
 }
 function sceneView(live){
@@ -386,7 +387,7 @@ function sceneView(live){
     <div class="row recBar">
       ${btn('record',starting?.record?'Подготовка…':recording?'■ <span id="timer">'+timecode(elapsed)+'</span>':'● Запись WAV',recording?'danger':'soft')}
       ${take?btn('wav','WAV ↓','on'):''}${btn('liveMix','Дорожки','soft')}
-    </div>`:btn('start',ico('play')+'Играть с начала','full')}
+    </div>${livePads()}`:btn('start',ico('play')+'Играть с начала','full')}
     <div class="${live?'pads':'order'}">
     ${d.scenes.map((s,j)=>{
       const card=`<span><b>${esc(s.name)}</b><small>${pad(j+1)} · ${s.bars} т.${s.id===queued?' · ждёт':i===j&&playing?' · играет':''}</small></span>`;
@@ -418,13 +419,14 @@ function paint(){
   if(readouts.length)updateReadouts();
   if(page==='edit'&&panel==='sound')paintSound();
   if(morph)morphClock();
+  if(page==='live'&&livePlayer||page==='edit'&&sliced())paintPads();
 }
 function draw(){
   if(padGesture)finishPad();
   header();dock();
   $('#work').innerHTML=page==='tracks'?arrange():page==='mix'?mixView():page==='edit'?editor():sceneView(page==='live');
   $('#side').innerHTML=page==='edit'?editorTools():shortcuts();
-  if(node||fallback)send({type:'watch',id:page==='edit'&&panel==='fx'?tid:null});
+  if(node||fallback)send({type:'watch',id:page==='edit'&&(panel==='fx'||sliced())?tid:page==='live'?livePlayer?.id:null});
   if($('#lanes'))drawList();else bindReadouts();
   // Keep a pad swipe from swallowing the next tap as an inertial scroll.
   const xy=$('#soundPad');
@@ -492,7 +494,7 @@ function batch(){
     pair(btn('many:mute','Выключить'),btn('many:unmute','Включить'))+
     pair(btn('many:quiet','Тише −10'),btn('many:loud','Громче +10'))+
     pair(btn('many:lower','Тон −1'),btn('many:raise','Тон +1'))+
-    '<p class="hint">Высота меняется во всех сценах. Ударные останутся как есть.</p>'+
+    '<p class="hint">Высота меняется во всех сценах. Ударные и партии слайсов останутся как есть.</p>'+
     btn('deleteMany','Удалить выбранные','danger'))
 }
 function many(cmd,ids){
@@ -513,7 +515,7 @@ function many(cmd,ids){
       if(cmd==='mute'||cmd==='unmute'){solo.clear();t.mute=cmd==='mute'}
       if(cmd==='loud'||cmd==='quiet')t.gain=clamp(t.gain+(cmd==='quiet'?-10:10),0,125);
       if((cmd==='lower'||cmd==='raise')&&t.engine!=='kit'){
-        for(const s of d.scenes)for(const n of Studio.read(s,t.id).notes){
+        for(const s of d.scenes)if(!s.clips[t.id]?.slices)for(const n of Studio.read(s,t.id).notes){
           const next=n[1]+(cmd==='lower'?-1:1);
           if(next<0||next>127)throw Error('За пределами MIDI. Высота сохранена.');
           n[1]=next
@@ -548,6 +550,12 @@ function action(cmd,id,arg,el,e){
   if(cmd==='line')return motionAction(id);
   if(cmd==='close'&&motion)return endMotion(false);
   if(cmd==='close'&&morph)return endMorph(false);
+  if(cmd==='slice')return sliceAction(id);
+  if(cmd==='cut')return cutAction(id,arg);
+  if(cmd==='remix')return remix(id);
+  if(cmd==='takePads')return takePads(id);
+  if(cmd==='pad')return padAction(id,+arg);
+  if(cmd==='perform')return performance(id,arg);
   const ids=new Set([tid]);
   switch(cmd){
     case 'project':showProject();break;
@@ -623,8 +631,15 @@ function action(cmd,id,arg,el,e){
       confirmAction('Удалить дорожки · '+size+'?','Их партии исчезнут во всех сценах. Действие можно отменить.',
         cmd==='deleteOne'?'one:delete':'many:delete','Удалить');break
     }
-    case 'mute':change(()=>{const t=byId(id);const on=audible(t);solo.clear();t.mute=on});break;
-    case 'solo':if(solo.has(id))solo.delete(id);else solo.add(id);send({type:'solo',ids:[...solo]});draw();break;
+    case 'silent':modal.close();change(()=>{
+      const c=Studio.clip(scene(),tid);
+      if(c.silent)delete c.silent;else c.silent=true;
+    });break;
+    case 'mute':change(()=>{
+      const t=byId(id),on=audible(t);solo.clear();t.mute=on;
+      if(!on&&scene().clips[id]?.silent)delete scene().clips[id].silent;
+    });break;
+    case 'solo':if(scene().clips[id]?.silent){say('Партия выключена в этой сцене');return}if(solo.has(id))solo.delete(id);else solo.add(id);send({type:'solo',ids:[...solo]});draw();break;
     case 'clearSolo':solo.clear();send({type:'solo',ids:[]});draw();break;
     case 'edit':case 'fx':{
       const pattern=el.querySelector('.pattern')?.getBoundingClientRect();
@@ -638,7 +653,9 @@ function action(cmd,id,arg,el,e){
 document.addEventListener('click',e=>{
   const el=e.target.closest('button[data-do]');if(!el||el.disabled||loadingFile)return;
   if($('#gridScroll'))gridTop=$('#gridScroll').scrollTop;
-  const [cmd,id,arg]=el.dataset.do.split(':');action(cmd,id,arg,el,e);
+  const [cmd,id,arg]=el.dataset.do.split(':');
+  if(cmd==='perform'&&id==='hit'&&e.detail>0&&window.PointerEvent)return;
+  action(cmd,id,arg,el,e);
 });
 document.addEventListener('keydown',e=>{
   if(e.repeat||modal.open||e.target.matches('input,select,button'))return;

@@ -76,7 +76,7 @@ globalThis.StudioFX=(()=>{
   function removeSoundLanes(d,t){
     for(const s of d.scenes){
       const c=s.clips[t.id];
-      if(c)delete c.sound;
+      if(c){delete c.sound;delete c.slices}
       if(!c?.lanes)continue;
       for(const k of Object.keys(c.lanes))if(k.startsWith('synth.'))delete c.lanes[k];
       if(!Object.keys(c.lanes).length)delete c.lanes;
