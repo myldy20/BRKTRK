@@ -187,6 +187,15 @@ function importMidi(){
 function send(m){
   if(fallback)fallback.command(structuredClone(m));else node?.port?.postMessage(m);
 }
+function sendAssets(project){
+  const values=[];
+  for(const [id,o] of Object.entries(project.assets)){
+    const prev=assetCache.get(id);
+    const pcm=prev?.raw===o.data?prev.pcm:Studio.decode(o.data);
+    assetCache.set(id,{raw:o.data,pcm});values.push([id,pcm]);
+  }
+  send({type:'assets',values});
+}
 function sync(assets=false){
   for(const id of solo)if(!byId(id))solo.delete(id);
   for(const id of chosen)if(!byId(id))chosen.delete(id);
@@ -196,15 +205,7 @@ function sync(assets=false){
   bar=clamp(bar,0,scene().bars-1);
   if(assets)for(const id of assetCache.keys())if(assetCache.get(id).raw!==d.assets[id]?.data)assetCache.delete(id);
   if(!node&&!fallback)return;
-  if(assets){
-    const values=[];
-    for(const [id,o] of Object.entries(d.assets)){
-      const prev=assetCache.get(id);
-      const pcm=prev?.raw===o.data?prev.pcm:Studio.decode(o.data);
-      assetCache.set(id,{raw:o.data,pcm});values.push([id,pcm]);
-    }
-    send({type:'assets',values});
-  }
+  if(assets)sendAssets(d);
   send({type:'load',doc:StudioAudio.prepare(d)});send({type:'solo',ids:[...solo]});
 }
 async function audio(){
@@ -286,6 +287,7 @@ function clock(e){
     return
   }
   if(idea?.on&&e.ticket===ticket)return ideaClock(e.step);
+  if(e.ticket===ticket&&BreakBrowser.playing())return BreakBrowser.clock(e.step);
   if(duet&&duet.on&&e.ticket===ticket)return duetClock(e.step);
   if(!playing||e.ticket!==ticket)return;
   if(e.tapId===tid&&page==='edit'&&panel==='fx')paintReduction(e.reduction);
@@ -623,6 +625,7 @@ function action(cmd,id,arg,el,e){
       stop();modal.close();change(()=>{d.scenes=d.scenes.filter(s=>s.id!==id);bar=0})
     }break;
     case 'add':chooseEngine(false);break;
+    case 'breaks':return BreakBrowser.action(id,arg);
     case 'filter':{
       const el=$('#search');el.hidden=!el.hidden;
       if(!el.hidden)$('#filter').focus();else{filter='';draw()}

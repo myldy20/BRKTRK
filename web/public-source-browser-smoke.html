@@ -556,6 +556,23 @@
       assert(ui.querySelector('#ideaPlot rect'),"Missing generated phrase");
       tap("idea:apply");
       assert(ui.querySelector('.riffCell.filled')&&ui.querySelector('[data-do="riff:slide"]'),"303 phrase missing from editor");
+      tap("page:tracks");
+      const laneCount = ui.querySelectorAll(".lane").length;
+      tap("add");tap("breaks:open");
+      for(let i=0;i<150 && !ui.querySelector(".bankRow");i++) await wait(40);
+      assert(ui.querySelectorAll(".bankRow").length>=8,"Break catalogue not available");
+      assert(ui.querySelector("dialog").scrollWidth<=ui.querySelector("dialog").clientWidth,"Break browser overflows");
+      tap("breaks:A:0");tap("breaks:B:0");
+      for(let i=0;i<150 && !ui.querySelector("#bankProgress")?.style.transform;i++) await wait(40);
+      assert(ui.querySelector("#bankProgress")?.style.transform,"Break preview did not start");
+      assert(ui.querySelector('[data-do="breaks:B:0"]').getAttribute("aria-pressed")==="true","Stale A preview won");
+      tap("breaks:pair");
+      for(let i=0;i<150 && ui.querySelector("dialog[open]");i++) await wait(40);
+      assert(ui.querySelectorAll(".slicePad").length===8,"Imported break missing pads");
+      tap("page:tracks");
+      assert(ui.querySelectorAll(".lane").length===laneCount+1,"A/B should share a sample track");
+      tap("undo");
+      assert(ui.querySelectorAll(".lane").length===laneCount,"Break pair undo failed");
       studio.remove();
 
       result.dataset.diagnostics = JSON.stringify({

@@ -50,3 +50,11 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## BRKTRK Breaks Vol. 1
+
+The sampler includes original drum arrangements and processed drum sounds.
+Individual hits from Virtuosity Drums (Versilian Studios, Karoryfer Samples,
+Austin McMahon) and the Sonic Pi distribution (menegass) were published
+under CC0 1.0. The bank's SOURCES.md lists the source recordings, versions,
+credits, transformations and license links.

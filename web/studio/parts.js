@@ -25,6 +25,7 @@ function enter(id,index,tab){
 }
 function chooseEngine(replace){
   popup(replace?'Сменить инструмент':'Добавить дорожку',
+    (replace?'':btn('breaks:open',ico('wave')+'Банк брейков','bankOpen'))+
     `<div class="choices">${Object.entries(engines).map(([id,[name,desc]],i)=>
       btn('create:'+id+':'+(+replace),`<b>${name}</b><small>${desc}</small>`,'choice','','style="--c:'+palette[i%palette.length]+'"')).join('')}</div>
      <p class="hint">${replace?'Ноты и эффекты сохранятся. Смена инструмента сбрасывает тембры сцен и автоматизацию синтеза.':'Новая дорожка появится во всех сценах. Её партии пока пусты.'}</p>`);
