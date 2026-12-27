@@ -6,7 +6,7 @@ const length=()=>Studio.cycle(scene(),tid);
 const barMax=()=>Math.ceil(length()/32);
 const isKit=()=>track().engine==='kit';
 const selectedNote=()=>selected&&current().notes.find(n=>n[0]===selected[0]&&n[1]===selected[1]);
-const label=n=>isKit()&&kit[n]?kit[n]:pitch(n);
+const label=n=>sliced()?sliceTitle(n-60):isKit()&&kit[n]?kit[n]:pitch(n);
 function resetEditor(){
   if(!track())return;
   bar=clamp(bar,0,barMaxSafe()-1);
@@ -14,7 +14,7 @@ function resetEditor(){
   selected=first?first.slice(0,2):null;stamp=0;
   zoom=current().notes.some(n=>n[0]%2&&Math.floor(n[0]/32)===bar)?1:2;
   part=first?Math.floor(first[0]%32/(8*zoom)):0;
-  octave=clamp(Math.floor((first?.[1]??track().base)/12)*12,0,115);gridTop=isKit()?0:null;
+  octave=clamp(Math.floor((first?.[1]??track().base)/12)*12,0,115);gridTop=isKit()?0:null;resetPads();
 }
 function barMaxSafe(){return Math.min(scene().bars,barMax())}
 function enter(id,index,tab){
@@ -38,12 +38,20 @@ function create(id,replace,asset){
     const t=replace?Studio.patch(byId(old),id):Studio.add(d,id);
     if(replace&&t.name===engines[previous][0])t.name=engines[id][0];
     if(asset){
+      if(replace&&previous==='sample'){
+        const oldFrames=pcmFor(t).length,newFrames=atob(asset.data).length/2;
+        for(const s of d.scenes){
+          const map=s.clips[t.id]?.slices;if(!map)continue;
+          map.cuts=map.cuts.map(x=>Math.round(x*newFrames/oldFrames));
+          if(!Chop.valid(map,newFrames))throw Error('Новый файл слишком короткий для меток. Добавь его отдельной дорожкой.');
+        }
+      }
       t.asset='a'+d.next++;d.assets[t.asset]=asset;
       if(!replace)t.name=asset.name
     }
     Studio.prune(d);tid=t.id;if(!replace)bar=0;
   },true);
-  enter(tid,bar,replace?'sound':'part');hear(tid);
+  enter(tid,bar,replace||asset?'sound':'part');hear(tid);
 }
 $('#soundFile').onchange=async e=>{
   const input=e.target,f=input.files[0];input.value='';if(!f)return;
@@ -69,6 +77,7 @@ function trackMenu(){
   popup(track().name,btn('rename:track:'+tid,'Переименовать')+
     `<div class="swatches">${palette.map((c,i)=>btn('color:'+i,i===track().color?ico('check'):'','swatch','Цвет '+(i+1),'style="--c:'+c+'"')).join('')}</div>`+
     pair(btn('one:up','Поднять'),btn('one:down','Опустить'))+
+    btn('silent',current().silent?'Включить в этой сцене':'Выключить в этой сцене')+
     btn('one:dup',ico('copy')+'Копия со всеми сценами')+
     btn('engine','Сменить инструмент')+btn('deleteOne','Удалить дорожку','danger'))
 }
@@ -83,19 +92,21 @@ function editor(){
       btn('switcher',esc(t.name)+ico('scenes',16),'bare grow','Выбрать дорожку')+
       ib('hear','speaker','Послушать')+ib('trackMenu','more','Управление дорожкой')}</div>
     <div class="tabs">${[['part','Партия'],['sound','Звук'],['fx','Эффекты']].map(([id,name])=>btn('tab:'+id,name,id===panel?'on':'')).join('')}</div>
-    ${panel==='part'?piano():panel==='sound'?soundPanel():effects()}
+    ${current().silent?btn('silent',ico('mute',16)+' Включить в этой сцене','full danger'):''}
+    ${panel==='part'?(sliced()?slicePart():piano()):panel==='sound'?soundPanel():effects()}
   </section>`
 }
 function editorTools(){
   const t=track();
   return `<section class="surface aside"><div class="row">
      ${btn('trackMenu',ico('more')+'Дорожка','soft')+btn('solo:'+tid,'Соло',solo.has(tid)?'on':'')+
-       ib('mute:'+tid,t.mute?'mute':'speaker',t.mute?'Включить':'Выключить',t.mute?'danger':'')}</div>
+       ib('mute:'+tid,audible(t)?'speaker':'mute',audible(t)?'Выключить':'Включить',audible(t)?'':'danger')}</div>
+    ${panel==='part'&&sliced()&&current().notes.length?btn('slice:bounce',ico('wave')+' Снять такт в сэмплер','soft'):''}
     ${panel==='part'?pair(btn('copy','Копия такта'),btn('paste','Вставить','','',clipboard?'':'disabled'))+
       pair(btn('duplicateBar','Ещё такт'),btn('clear','Очистить'))+
-      `<p class="hint">Коснись пустой клетки для ввода. Нажми на ноту, чтобы изменить длину, силу, вероятность или повторы.</p>`:''}
+      (sliced()?'':'<p class="hint">Коснись пустой клетки для ввода. Нажми на ноту, чтобы изменить длину, силу, вероятность или повторы.</p>'):''}
     ${pair(btn('one:dup','Дубликат'),btn('add','+ Дорожка'))}
-    <p class="hint">${panel==='part'?'Партия относится к одной сцене.':panel==='fx'?'Цепочка общая для всех сцен. Кнопка с кривой рядом с ручкой открывает автоматизацию этой партии.':current().sound?'Отдельный тембр для этой сцены. Эффекты общие.':'Звук общий для сцен без собственного тембра.'}</p></section>`
+    <p class="hint">${panel==='part'?'Партия относится к одной сцене.':panel==='fx'?'Цепочка общая для всех сцен. Кнопка с кривой рядом с ручкой открывает автоматизацию этой партии.':sliced()?'Метки и настройки пэдов относятся только к этой сцене.':current().sound?'Отдельный тембр для этой сцены. Эффекты общие.':'Звук общий для сцен без собственного тембра.'}</p></section>`
 }
 function slider(k,v,min,max,label,target=tid,step=1,display=v){
   return `<label class="slider"><span>${esc(label)}</span><input type="range" min="${min}" max="${max}" step="${step}" value="${v}" aria-label="${esc(label)}" data-key="${k}" data-target="${target}"><output>${esc(display)}</output></label>`
@@ -125,10 +136,12 @@ function piano(){
     </div>
     <div class="pages">${range(4/zoom).map(i=>btn('part:'+i,zoom===2?['Доли 1–2','Доли 3–4'][i]:'Доля '+(i+1),part===i?'on':'','',''+(bar*32+i*8*zoom>=length()?'disabled':''))).join('')}</div>
     <div class="scroll" id="gridScroll"><div class="line marks"><small>${isKit()?'Ритм':'Ноты'}</small>${range(8).map(i=>`<small data-x="${from+i*zoom}">${part*8+i+1}</small>`).join('')}</div>${cells}</div>
+    ${t.engine==='sample'?btn('slice:open',ico('wave')+' Нарезать на слайсы','full'):''}
     ${isKit()?'':`<div class="row oct">${btn('oct:-1','− октава','soft')+btn('chord',['Нота','Квинта','Минор','Мажор'][stamp],stamp?'on':'soft')+btn('oct:1','+ октава','soft')}</div>`}
     <div class="row inspector">${n?btn('hear',ico('speaker')+' '+label(n[1]),'bare')+
       btn('note','Сила '+n[3]+' · '+n[2]/2+' ш.','soft','Изменить ноту')+ib('erase','bin','Удалить ноту','danger'):'<small>Нажми на клетку, чтобы поставить ноту.</small>'}</div>
     <div class="row">${btn('barloop',ico('loop')+'Такт',mode==='bar'?'on':'')+btn('ideas','Идеи для такта','grow')}</div>
+    ${current().notes.length?btn('slice:bounce',ico('wave')+' Снять такт в сэмплер','full soft'):''}
     <p class="hint">${esc(s.name)} · ${esc(sub(t))}${current().length?' · цикл '+length()/2+' шага':''}</p>`
 }
 function paintPart(){
@@ -158,7 +171,7 @@ function clipDialog(){
 }
 function ideas(){
   const sources=d.tracks.filter(t=>t.id!==tid).sort((a,b)=>(b.engine==='kit')-(a.engine==='kit'));
-  popup('Идеи для такта',(!isKit()&&sources.length?`<h3>Подхватить ритм</h3>
+  popup('Идеи для такта',(current().notes.length?btn('slice:bounce',ico('wave')+' Снять такт в сэмплер'):'')+(!isKit()&&sources.length?`<h3>Подхватить ритм</h3>
     ${option('reference',sources[0].id,'По партии',sources.map(t=>[t.id,t.name]))}
     ${btn('follow','Подставить ноты','primary')}
     <p class="hint">Берём удары бочки или ритм выбранного инструмента. Твои ноты остаются на месте.</p>`:'')+
@@ -187,9 +200,13 @@ function editAction(cmd,id,arg){
   switch(cmd){
     case 'create':
       if(id==='sample'){
+        if(+arg&&d.scenes.some(s=>s.clips[tid]?.slices)){
+          confirmAction('Заменить файл?','Аудио изменится во всех сценах дорожки. Метки подстроятся под новую длину.','anotherFile','Выбрать файл');return
+        }
         assetTarget=+arg?tid:null;$('#soundFile').click();
       }else create(id,+arg);
       break;
+    case 'anotherFile':modal.close();assetTarget=tid;$('#soundFile').click();break;
     case 'engine':chooseEngine(true);break;
     case 'soundPage':soundPage=id;draw();break;
     case 'operator':operator=i;draw();break;
@@ -222,7 +239,7 @@ function editAction(cmd,id,arg){
     case 'part':selected=null;part=i;draw();break;
     case 'cell':tapCell(i,+arg);break;
     case 'key':hear(tid,i);break;
-    case 'hear':hear(tid,selectedNote()?.[1]??t.base);break;
+    case 'hear':hear(tid,sliced()?60+padIndex:selectedNote()?.[1]??t.base);break;
     case 'note':noteDialog();break;
     case 'erase':{
       const n=selectedNote();modal.close();if(!n)return;
@@ -232,9 +249,12 @@ function editAction(cmd,id,arg){
     case 'chord':stamp=(stamp+1)%4;draw();break;
     case 'autoLength':modal.close();change(()=>{Studio.clip(s,tid).length=0;resetEditor()});break;
     case 'inheritSwing':modal.close();change(()=>t.swing=-1);break;
-    case 'copy':clipboard={kit:isKit(),notes:Studio.copyBar(s,tid,bar)};draw();say('Скопирован такт '+(bar+1));break;
+    case 'copy':clipboard={kit:isKit(),sliced:!!sliced(),notes:Studio.copyBar(s,tid,bar)};draw();say('Скопирован такт '+(bar+1));break;
     case 'paste':
       if(!clipboard||isKit()!==clipboard.kit){say('У ударных и нот разные сетки');return}
+      if(!!sliced()!==clipboard.sliced||sliced()&&clipboard.notes.some(n=>n[1]>=60+sliced().pads.length)){
+        say('Для вставки нужна нарезка с такими же номерами пэдов');return;
+      }
       change(()=>{Studio.putBar(s,tid,bar,copy(clipboard.notes));resetEditor()});break;
     case 'clear':change(()=>{Studio.putBar(s,tid,bar,[]);resetEditor()});break;
     case 'duplicateBar':
@@ -276,6 +296,10 @@ document.addEventListener('input',e=>{
   if(gesture!==el){history(snapshot());gesture=el;$('#head [data-do=undo]').disabled=false}
   if(id==='project'){
     d[k]=value;send({type:'tempo',bpm:d.bpm,swing:d.swing});header();
+  }else if(k.startsWith('cut.')){
+    const m=sliced();m.pads[padIndex][k.slice(4)]=value;
+    display=value+(k==='cut.tune'?' ст.':'%');
+    send({type:'cuts',id:tid,scene:sid,map:m});
   }else if(k.startsWith('n.')){
     const n=selectedNote();if(!n)return;n[+k.slice(2)]=value;
     if(k==='n.2'&&n.length===8)n[7]=value*60;
@@ -287,7 +311,7 @@ document.addEventListener('input',e=>{
       if(key==='end')value=Math.max(t.params.start+.001,value);
       el.value=value;patchNow().params[key]=value;
       display=FX.synthValue(Studio.parameters(t.engine).find(p=>p.id===key),value);
-      paintSound();
+      paintSound();if(key==='start'||key==='end')paintTrim();
     }else{
       t[k]=value;
       if(el.closest('.fxSlider')&&FX.bus[k])display=FX.bus[k][3](value)
@@ -301,6 +325,11 @@ function commitGesture(){
   if(!gesture)return;
   const key=gesture.dataset.key;gesture=null;
   if(key.startsWith('n.')){sync();draw()}
+  if(key.startsWith('cut.')&&page==='edit'&&sliced()){
+    const p=sliced().pads[padIndex],badge=$('.slicePad.focused small');
+    if(badge)badge.textContent=(p.reverse?'↶ ':'')+(p.tune?(p.tune>0?'+':'')+p.tune:'');
+    hear(tid,60+padIndex,120);
+  }
   if(key.startsWith('p.'))updatePicker();
   save()
 }

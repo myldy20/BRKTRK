@@ -12,6 +12,8 @@ On a synth track, open Sound and drag the XY pad to audition a held note or shap
 
 Build and reorder insert effects, draw parameter automation on each clip, or start from a rack preset. Low-band ducking can follow the timing and velocity of a kick. Existing Studio files open with the original filter and drive order.
 
+Slice a local file or resample one bar with its effects into a new scene. Find transients, drag boundaries, tune or reverse individual pads and rearrange hits without losing their timing. A scene owns its slice map. Trigger pads over the loop in Live and capture the performance in WAV. The sampler stores up to 12 seconds of 24 kHz mono audio per source.
+
 Studio imports MIDI files with per-track instrument selection and marker-based scenes. Export MIDI or capture up to five minutes of live stereo output as a WAV. See the [quick start](docs/STUDIO_RU.md) for timing, recording and format limits.
 
 Studio uses a separate browser draft and portable `.brks` projects. Open existing tracker projects in Classic. There is no automatic conversion between the two formats.
