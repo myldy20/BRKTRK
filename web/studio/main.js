@@ -285,6 +285,7 @@ function clock(e){
     }else if($('#timer'))$('#timer').textContent=timecode(elapsed);
     return
   }
+  if(duet&&duet.on&&e.ticket===ticket)return duetClock(e.step);
   if(!playing||e.ticket!==ticket)return;
   if(e.tapId===tid&&page==='edit'&&panel==='fx')paintReduction(e.reduction);
   if(!e.playing){playing=false;queued=null;step=-1;bar=0;if(page==='edit')resetEditor();draw();return}
@@ -350,6 +351,7 @@ function drawList(){
 function toolbar(){
   return `<div class="trackTools"><div class="row tools">
     ${btn('add',ico('plus')+'Дорожка','primary','Добавить дорожку')}
+    ${page==='tracks'&&!selecting?btn('duo','Дуэт','duoLaunch','Дуэт · бас и ударные'):''}
     <span class="count" aria-label="Число дорожек">${d.tracks.length}</span>
     ${ib('filter','find','Поиск',filter?'lit':'')}
     ${btn('select',selecting?'Готово':'Выбрать',selecting?'on':'soft')}
@@ -541,6 +543,8 @@ function navigate(value){
   }
 }
 function action(cmd,id,arg,el,e){
+  if(cmd==='duo')return duetAction(id,arg);
+  if(cmd==='close'&&duet)return endDuet(false);
   if(cmd.startsWith('fx')&&cmd!=='fx')return fxPanel(cmd,id,arg);
   if(cmd==='laneEdit'){
     if(page==='mix')enter(id,Math.floor(Math.max(0,step)/32),'fx');

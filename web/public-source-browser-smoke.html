@@ -478,6 +478,19 @@
         button.click();
       };
       // The smoke runner uses a disposable Chrome profile.
+      tap("duo");tap("duo:next");tap("duo:prev");
+      const preserve = ui.querySelector('[data-duet="keep"]');
+      preserve.value="bass";
+      preserve.dispatchEvent(new studio.contentWindow.Event("change",{bubbles:true}));
+      assert(ui.querySelector('[data-duet="keep"]').value==="bass", "Duo lost the fixed bass");
+      assert(ui.querySelector("dialog").scrollWidth<=ui.querySelector("dialog").clientWidth, "Duo overflows");
+      tap("duo:listen");
+      for (let n=0;n<100 && !parseFloat(ui.querySelector(".duetRail i").style.left);n++) await wait(40);
+      assert(parseFloat(ui.querySelector(".duetRail i").style.left)>0,"Duo preview clock did not start");
+      tap("duo:before");tap("duo:only");tap("duo:after");tap("duo:apply");
+      assert(ui.querySelector('[data-do="jump"]').textContent.includes("Дуэт"),"Duo did not copy the scene");
+      tap("undo");
+      assert(!ui.querySelector('[data-do="jump"]').textContent.includes("Дуэт"),"Undo left a duo scene");
       tap("edit:t2");tap("slice:bounce");tap("cut:mode:8");tap("cut:build");
       assert(ui.querySelectorAll(".slicePad").length===8, "Missing resampled pad bank");
       tap("pad:step:4");tap("pad:hit:6");
