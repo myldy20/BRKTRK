@@ -11,6 +11,8 @@ globalThis.Studio = (() => {
     wire: ['Wire','Щипковая струна',52],
     chip: ['Chip','Цифровые волны',60],
     fm: ['FM','Два оператора',60],
+    fm4: ['FM-4','Четыре оператора и четыре схемы',48],
+    prism: ['Prism','Движение по волновым таблицам',60],
     vox: ['Formant','Формантный синтез',60],
     sample: ['Сэмплер','Аудиофайл с устройства',60]
   };
@@ -25,8 +27,25 @@ globalThis.Studio = (() => {
     fm:[['ratio','Частота оператора',.25],['index','Глубина FM',.34],['fall','Спад FM',.32],['feedback','Обратная связь',.1],['attack','Атака',.02],['release','Затухание',.28]],
     sample:[['start','Начало',0],['end','Конец',1],['tune','Строй',.5],['reverse','Назад',0,['Нет','Да']],['gate','Игра',0,['Целиком','По длине ноты']]]
   };
+  const captions={
+    ATTACK:'Атака',DECAY:'Спад',SUSTAIN:'Удержание',RELEASE:'Затухание',OCTAVE:'Октава',
+    LEVEL:'Уровень',PAN:'Панорама',CUTOFF:'Срез',DRIVE:'Перегруз',RESONANCE:'Резонанс',
+    BODY:'Основа',SUB:'Саб',PUNCH:'Удар','SUB WAVE':'Волна саба',GLIDE:'Глиссандо','DROP TIME':'Спад тона',
+    SPREAD:'Разброс',UNISON:'Унисон',VOICES:'Голоса',WAVE:'Волна',WIDTH:'Ширина',DRIFT:'Дрейф',
+    FILTER:'Фильтр','ENV → FREQ':'Огиб. → срез',BEND:'Изгиб','ENV → BEND':'Огиб. → изгиб',
+    DETUNE:'Расстройка',RING:'Кольцо','ALT WAVE':'Волна 2','2ND LINE':'Доля 2',
+    'A E I O U':'Гласная','END VOWEL':'Гласная 2','MORPH TIME':'Переход',BUZZ:'Гул',BREATH:'Воздух',
+    FOCUS:'Фокус',FORMANTS:'Форманты',VIBRATO:'Вибрато',DEPTH:'Битность','DUTY / PM':'Импульс',
+    HOLD:'Удержание',GRIT:'Зерно',DIVE:'Спад тона',BRIGHT:'Яркость','PLUCK AT':'Точка щипка',
+    PICKUP:'Датчик',HARDNESS:'Жёсткость'
+  };
+  const localized=new Map();
   function parameters(id){
-    return spec(id)?.parameters || controls[id].map(([id,label,defaultNormalized,values])=>({id,label,defaultNormalized,values}));
+    if(localized.has(id))return localized.get(id);
+    const params=spec(id)?.parameters || controls[id].map(([id,label,defaultNormalized,values])=>({id,label,defaultNormalized,values}));
+    const displayed=params.map(p=>({...p,label:id==='wire'&&p.id==='ring'?'Звон':captions[p.label]??p.label}));
+    localized.set(id,displayed);
+    return displayed;
   }
   const copy=x=>JSON.parse(JSON.stringify(x));
   const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
@@ -40,6 +59,43 @@ globalThis.Studio = (() => {
     t.params=preset?{...preset.parameterSnapshot}:Object.fromEntries(parameters(id).map(p=>[p.id,p.defaultNormalized]));
     return t;
   }
+  // A user patch is a detached copy of the synth only. Deleting a patch
+  // cannot break a track, clip automation, insert, sample or mixer state.
+  const patchParams=t=>Object.fromEntries(parameters(t.engine).map(p=>[p.id,t.params[p.id]]));
+  function saveSound(d,t,name){
+    name=name.trim();
+    if(t.engine==='sample'||!name||name.length>32)throw Error('Укажи название звука');
+    const list=d.sounds??=[];
+    if(list.some(a=>a.engine===t.engine&&a.name===name))throw Error('Это имя уже занято');
+    list.push({engine:t.engine,name,params:patchParams(t)});
+    t.preset=-1;
+  }
+  function savedIndex(d,t){
+    if(t.preset!==-1||!d.sounds)return -1;
+    return d.sounds.findIndex(x=>x.engine===t.engine&&parameters(t.engine).every(p=>x.params[p.id]===t.params[p.id]));
+  }
+  function useSound(d,t,key){
+    if(String(key).startsWith('u')){
+      const item=d.sounds?.[Number(key.slice(1))];
+      if(!item||item.engine!==t.engine)throw Error('Выбери звук этого инструмента');
+      t.preset=-1;t.params={...item.params};
+    }else patch(t,t.engine,Number(key));
+  }
+  function blendSound(t,b,f){
+    if(t.engine!==b.engine||t.engine==='sample'||!Number.isFinite(f))throw Error('Нужны два звука одного синтезатора');
+    if(f<=0||f>=1){
+      const which=f<=0?t:b;
+      return {preset:which.preset,params:{...which.params}};
+    }
+    const params={};
+    for(const p of parameters(t.engine)){
+      const start=t.params[p.id],end=b.params[p.id];
+      // Never walk through unrelated algorithms or tuning ratios.
+      const discrete=p.values||(t.engine==='fm'&&p.id==='ratio');
+      params[p.id]=discrete?(f<.5?start:end):clamp(start+(end-start)*f,0,1);
+    }
+    return {preset:-1,params};
+  }
   function add(d,id){
     if(!Object.hasOwn(engines,id))throw Error('Неизвестный инструмент');
     const title=engines[id][0],names=new Set(d.tracks.map(t=>t.name));
@@ -50,6 +106,12 @@ globalThis.Studio = (() => {
   }
   const clip=(s,id)=>s.clips[id]??={length:0,notes:[]};
   const read=(s,id)=>s.clips[id]||{length:0,notes:[]};
+  const sound=(s,t)=>s.clips[t.id]?.sound||t;
+  function isolate(s,t){
+    if(t.engine==='sample')throw Error('Сэмпл общий для всех сцен');
+    const c=clip(s,t.id);
+    return c.sound??={engine:t.engine,preset:t.preset,params:patchParams(t)};
+  }
   const cycle=(s,id)=>read(s,id).length||s.bars*32;
   const note=(x,p,l=2,v=100)=>[x,p,l,v,100,1];
   function place(c,n){
@@ -137,6 +199,24 @@ globalThis.Studio = (() => {
     if(!obj(d)||d.format!=='BRKTRK-Studio'||d.version!==1||!title(d.name)||!int(d.bpm,50,240)||
        !int(d.swing,0,45)||!Array.isArray(d.tracks)||!Array.isArray(d.scenes)||!d.scenes.length||
        !int(d.next,2,Number.MAX_SAFE_INTEGER-1)||!obj(d.assets))return false;
+    function validSound(x){
+      if(!obj(x)||typeof x.engine!=='string'||!Object.hasOwn(engines,x.engine)||
+        x.engine==='sample'||!obj(x.params))return false;
+      const list=parameters(x.engine);
+      return Object.keys(x.params).length===list.length&&list.every(p=>{
+        const n=x.params[p.id];return Number.isFinite(n)&&n>=0&&n<=1;
+      });
+    }
+    if(d.sounds!==undefined){
+      if(!Array.isArray(d.sounds))return false;
+      const names=new Set();
+      for(const x of d.sounds){
+        if(!validSound(x)||!title(x.name))return false;
+        const key=x.engine+'/'+x.name;
+        if(names.has(key))return false;
+        names.add(key);
+      }
+    }
     const ids=new Set();
     function take(id,prefix){
       if(typeof id!=='string'||!/^([tsa])[1-9]\d*$/.test(id)||id[0]!==prefix||Number(id.slice(1))>=d.next||ids.has(id))return false;
@@ -162,6 +242,8 @@ globalThis.Studio = (() => {
       if(!obj(s)||!take(s.id,'s')||!title(s.name)||!int(s.bars,1,64)||!obj(s.clips))return false;
       for(const [id,c] of Object.entries(s.clips)){
         if(!isTrack(id)||!obj(c)||!int(c.length,0,2048)||!Array.isArray(c.notes)||!StudioFX.validLanes(tracks.get(id),c.lanes))return false;
+        if(c.sound!==undefined&&(!validSound(c.sound)||c.sound.engine!==tracks.get(id).engine||
+          !int(c.sound.preset,-1,(spec(c.sound.engine)?.presets.length||0)-1)))return false;
         const keys=new Set();
         for(const n of c.notes){
           if(!Array.isArray(n)||(n.length!==6&&n.length!==8)||
@@ -184,6 +266,6 @@ globalThis.Studio = (() => {
     const bytes=Uint8Array.from(atob(data),c=>c.charCodeAt(0)),dv=new DataView(bytes.buffer);
     return Float32Array.from({length:bytes.length/2},(_,i)=>dv.getInt16(i*2,true)/32767);
   }
-  return {range,clamp,copy,project,add,patch,addScene,clip,read,cycle,note,place,move,duplicate,remove,prune,
+  return {range,clamp,copy,project,add,patch,saveSound,savedIndex,useSound,blendSound,addScene,clip,read,sound,isolate,cycle,note,place,move,duplicate,remove,prune,
     changeBars,copyBar,putBar,follow,demo,valid,encode,decode,engines,kit,palette,parameters,spec};
 })();

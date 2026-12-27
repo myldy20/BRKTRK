@@ -18,8 +18,8 @@ function bindReadouts(){
     const {id,reading:key}=el.dataset;
     const c=Studio.read(scene(),id),length=Studio.cycle(scene(),id);
     const lane=c.lanes[key];
-    if(!defs.has(id))defs.set(id,FX.targets(byId(id)));
-    return {points:lane.points.filter(p=>p[0]<Math.min(length,scene().bars*32)),
+    if(!defs.has(id))defs.set(id,FX.targets(byId(id),scene()));
+    return {key,points:lane.points.filter(p=>p[0]<Math.min(length,scene().bars*32)),
       smooth:lane.smooth,length,meta:defs.get(id).get(key),output:el.querySelector('output'),fill:el.querySelector('i')};
   });
 }
@@ -41,7 +41,7 @@ function fxSlider(key,meta,lanes){
   </div>`
 }
 function effects(){
-  const t=track(),units=FX.units(t),defs=FX.targets(t),lanes=current().lanes||{};
+  const t=track(),units=FX.units(t),defs=FX.targets(t,scene()),lanes=current().lanes||{};
   const laneCount=Object.keys(lanes).length;
   const control=key=>fxSlider(key,defs.get(key),lanes);
   const items=units.map((u,i)=>{
@@ -155,7 +155,7 @@ function editFxSlider(t,key,value,el){
 // A draft is previewed directly by the audio thread. Commit all edited
 // parameters together or discard the preview, including on Android Back.
 function openMotion(key){
-  const t=track(),defs=FX.targets(t),lanes=copy(current().lanes||{});
+  const t=track(),defs=FX.targets(t,scene()),lanes=copy(current().lanes||{});
   const unit=FX.units(t).find(u=>u.id===expandedFx);
   key=key||(unit&&unit.id+'.'+Object.keys(unit.params)[0])||Object.keys(lanes)[0]||defs.keys().next().value;
   const length32=length();

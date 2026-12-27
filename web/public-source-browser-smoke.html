@@ -489,6 +489,17 @@
       assert(ui.querySelectorAll(".insertName b")[1].textContent==="Хорус", "Insert did not move");
       tap("tab:sound");tap("motion:synth.index");tap("line:rise");tap("line:done");
       assert(ui.querySelector('[data-reading="synth.index"]'), "FM automation missing");
+      tap("engine");tap("create:fm4:1");
+      tap("soundScope");tap("soundSplit");tap("soundPage:osc");tap("operator:3");
+      assert(ui.querySelector('[data-menu="p.ratio3"]'), "FM-4 operator editor missing");
+      tap("morph");tap("blend:b");tap("blend:done");
+      tap("soundPage:pad");
+      assert(ui.querySelector("#soundPad"), "Studio XY pad missing");
+      assert(ui.querySelector('[data-do="soundScope"]').textContent.includes("Эта сцена"), "Lost local patch");
+      tap("engine");tap("create:prism:1");
+      assert(ui.querySelector('[data-menu="p.table"]'), "Wavetable selector missing");
+      tap("morph");tap("blend:b");tap("blend:cancel");
+      assert(ui.querySelector('[data-menu="preset"]').value==="-1", "Cancel published a preview patch");
       assert(ui.documentElement.scrollWidth<=width, "Studio sound controls overflow");
       tap("page:tracks");
       for (let i=0;i<2;i++) {

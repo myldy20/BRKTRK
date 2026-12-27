@@ -183,7 +183,7 @@ globalThis.StudioMidi = (()=>{
       add(0,meta(3,t.name));
       if(ch!==9){
         channel++;
-        add(0,[192|ch,({bass:33,wire:27,swarm:50,chip:80,phase:5,fm:4,vox:54,sample:0})[t.engine]]);
+        add(0,[192|ch,({bass:33,wire:27,swarm:50,chip:80,phase:5,fm:4,fm4:5,prism:89,vox:54,sample:0})[t.engine]]);
       }
       start=0;
       for(const s of d.scenes){

@@ -294,3 +294,51 @@ form{display:grid;gap:14px}
 .soundKnob .slider output,.soundKnob .readout output{white-space:normal;overflow-wrap:anywhere}
 .motionScope button{font-size:.81rem;min-height:39px;flex:1;padding:0 4px}
 .motionScope small{flex:.72}
+
+/* Touch instruments */
+.soundRack{gap:8px;grid-template-columns:minmax(0,1fr)}
+.soundRack h2{flex:1;color:var(--c)}
+.soundRack .soft,.soundPages button,.routing button{min-height:44px}
+.patchPicker{display:flex;gap:6px}
+.patchPicker .option{flex:1;display:flex}
+.patchPicker .option span{display:none}
+.patchPicker .soft{flex:none}
+.patchPicker select{color:var(--ink);font-size:.93rem;font-weight:630}
+.patchPicker .ico{width:44px}
+.ownSound .grow{justify-content:flex-start;text-align:left}
+.soundPages,.routing .row{gap:5px}
+.soundPages button,.routing button{flex:1;padding:0 3px;font-size:.83rem}
+#soundPad,#contour,.routing{
+ position:relative;isolation:isolate;color:var(--c);border:1px solid #354555;
+ background-color:#0f151e;border-radius:12px;overflow:hidden
+}
+#soundPad{
+ height:clamp(138px,22dvh,218px);touch-action:none;cursor:crosshair;user-select:none;-webkit-user-select:none;
+ background-image:radial-gradient(ellipse 53% 82% at var(--px) var(--py),color-mix(in srgb,var(--c) 24%,transparent),transparent),
+  linear-gradient(to right,#bbe2ff16 1px,transparent 1px),linear-gradient(to bottom,#bbe2ff16 1px,transparent 1px);
+ background-size:100% 100%,12.5% 25%,12.5% 25%
+}
+#soundPad *{pointer-events:none;position:absolute}
+#soundPad span{color:#e2ecf6;opacity:.8;font-size:.78rem;font-weight:570;text-shadow:0 1px 3px #111;z-index:1}
+.axisX{right:11px;bottom:8px}.axisY{left:11px;top:8px}
+#soundPad i{left:var(--px);top:var(--py);width:18px;height:18px;border-radius:50%;
+ transform:translate(-50%,-50%);border:2px solid white;background:currentColor;box-shadow:0 0 0 7px #ffffff15,0 0 19px currentColor}
+#soundPad:after,#soundPad:before{content:"";position:absolute;z-index:-1;opacity:.63;background:currentColor}
+#soundPad:before{left:var(--px);height:100%;width:1px}
+#soundPad:after{top:var(--py);width:100%;height:1px}
+.padHint{font-size:.78rem;text-align:center}
+.routing{padding:10px;display:grid;gap:8px}
+.routing .hint{font-size:.8rem;min-height:39px}
+.routing b{font-size:1.05rem;letter-spacing:.05em}
+#contour svg{width:100%;height:102px;display:block;padding:2px 5px}
+.blend{gap:14px}
+.blend button{min-width:46px}
+#blendAmount{height:58px;touch-action:none}
+#blendLabel{white-space:nowrap}
+@media(max-width:380px){
+ .soundPages button{font-size:.75rem}
+ .soundRack h2{font-size:1.09rem}
+ .soundRack .soft{font-size:.81rem}
+ .soundRack{gap:5px;margin-top:8px}
+ .soundRack .option{gap:5px}
+}

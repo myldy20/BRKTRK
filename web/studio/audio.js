@@ -7,6 +7,7 @@ globalThis.StudioAudio = (() => {
   function prepare(d){
     return {bpm:d.bpm,swing:d.swing,tracks:d.tracks,scenes:d.scenes.map(s=>({
       id:s.id,bars:s.bars,
+      patches:Object.fromEntries(Object.entries(s.clips).filter(([,c])=>c.sound).map(([id,c])=>[id,c.sound.params])),
       motions:Object.entries(s.clips).filter(([,c])=>c.lanes).map(([id,c])=>{
         const length=c.length||s.bars*32;
         return {id,length,list:StudioFX.compile(c.lanes,Math.min(length,s.bars*32))};
@@ -49,7 +50,7 @@ globalThis.StudioAudio = (() => {
       this.balance=t.pan/100;
     }
     set(t){
-      this.t=t;this.params={...t.params};
+      this.t=t;
       this.strip.configure(t);
     }
     getSynth(){
@@ -85,30 +86,53 @@ globalThis.StudioAudio = (() => {
       }
     }
     load(d){
+      const scene=d.scenes.find(s=>s.id===this.scene?.id);
       const channels=new Map();
       for(const t of d.tracks){
         let c=this.channels.get(t.id);
         if(!c||c.t.engine!==t.engine||c.t.asset!==t.asset)c=new Channel(t,this.rate);
-        else this.update(c,t);
+        else c.set(t);
+        this.sound(c,(scene||d.scenes[0]).patches[t.id]||t.params);
         channels.set(t.id,c);
       }
       this.channels=channels;this.mix();
       this.sounding=this.sounding.filter(v=>channels.get(v.c.t.id)===v.c);
       this.active=this.active.filter(c=>channels.get(c.t.id)===c);
       this.pending=this.pending.filter(e=>channels.get(e.c.t.id)===e.c);
-      const scene=d.scenes.find(s=>s.id===this.scene?.id);
       if(this.playing&&!scene)this.stop();
       this.scene=scene||d.scenes[0];this.doc=d;
       if(!d.scenes.some(s=>s.id===this.queued))this.queued=null;
       if(this.step>=this.scene.bars*32)this.step%=this.scene.bars*32;
+      this.tempo(d.bpm,d.swing);
       if(this.playing)this.motion();
+    }
+    tempo(bpm,swing){
+      this.doc.bpm=bpm;this.doc.swing=swing;
+      for(const v of this.sounding)if(v.synth)v.synth.tone.bpm=bpm;
+    }
+    selectScene(next){
+      // Only the changed patches need work at a boundary. Keep the previous
+      // note's timbre through its release. The next attack uses the new one.
+      if(this.scene===next)return;
+      for(const id in this.scene?.patches){
+        const c=this.channels.get(id);if(c)c.params={...c.t.params};
+      }
+      this.scene=next;
+      for(const id in next.patches){
+        const c=this.channels.get(id);if(c)c.params={...next.patches[id]};
+      }
+    }
+    sound(c,params){
+      c.params={...params};
+      const bank=BrkVoices[c.t.engine];
+      if(bank)for(const v of this.sounding){
+        if(v.c===c&&v.synth)for(const p of bank.spec.parameters)
+          if(v.synth.targets[p.abiId-1]!==params[p.id])v.synth.setParam(p.abiId,params[p.id]);
+      }
     }
     update(c,t){
       c.set(t);
-      if(BrkVoices[t.engine])for(const v of this.sounding){
-        if(v.c===c&&v.synth)for(const p of BrkVoices[t.engine].spec.parameters)
-          if(v.synth.targets[p.abiId-1]!==t.params[p.id])v.synth.setParam(p.abiId,t.params[p.id]);
-      }
+      this.sound(c,this.scene?.patches[t.id]||t.params);
     }
     // Evaluate automation independently of note-ons. A sustained note,
     // an empty step and a muted sidechain all follow the same clip clock.
@@ -146,6 +170,17 @@ globalThis.StudioAudio = (() => {
         }
         case 'load':this.load(m.doc);break;
         case 'assets':this.samples=new Map(m.values);break;
+        case 'sound':{
+          const c=this.channels.get(m.id);
+          const target=this.doc.scenes.find(s=>s.id===m.scene);
+          if(!c||!target)return;
+          if(target.patches[m.id])target.patches[m.id]=m.params;
+          else c.t={...c.t,params:m.params};
+          if(!this.playing)this.selectScene(target);
+          this.sound(c,this.scene.patches[m.id]||c.t.params);
+          if(this.playing)this.motion();
+          return
+        }
         case 'set':{
           const c=this.channels.get(m.track.id);
           if(c){this.update(c,m.track);this.mix();if(this.playing)this.motion()}
@@ -163,7 +198,7 @@ globalThis.StudioAudio = (() => {
           }
           return
         }
-        case 'tempo':this.doc.bpm=m.bpm;this.doc.swing=m.swing;return;
+        case 'tempo':this.tempo(m.bpm,m.swing);return;
         case 'solo':this.solo=new Set(m.ids);this.mix();break;
         case 'mode':this.mode=m.value;break;
         case 'quant':this.quant=m.value;break;
@@ -172,12 +207,27 @@ globalThis.StudioAudio = (() => {
           if(m.value&&this.playing)this.record();else this.flush(true);
           return;
         case 'play':
-          this.ticket=m.ticket;this.stop();this.scene=this.doc.scenes.find(s=>s.id===m.id)||this.doc.scenes[0];
+          this.ticket=m.ticket;this.stop();this.selectScene(this.doc.scenes.find(s=>s.id===m.id)||this.doc.scenes[0]);
           this.first=Math.min(this.scene.bars-1,m.bar||0)*32;this.step=this.first-1;
           this.playing=true;this.next=this.frames;if(m.record)this.record();break;
         case 'stop':this.stop();break;
         case 'cue':this.queued=m.id||null;break;
+        case 'touch':{
+          // One preview note under the pad. Never release a sequenced note.
+          for(const v of this.sounding)if(v.touch){
+            v.gate=0;v.touch=false;
+            if(m.note||m.cut)v.fade=Math.min(v.fade,this.rate*.006);
+          }
+          if(m.scene&&!this.playing)this.selectScene(this.doc.scenes.find(s=>s.id===m.scene)||this.scene);
+          const c=this.channels.get(m.id);
+          if(c&&m.note&&!this.playing){
+            const v=this.hit(c,m.note,this.rate*(m.hold?30:.48),true);
+            if(v)v.touch=true;
+          }
+          return
+        }
         case 'hear':{
+          if(m.scene&&!this.playing)this.selectScene(this.doc.scenes.find(s=>s.id===m.scene)||this.scene);
           const c=this.channels.get(m.id);
           if(c)this.hit(c,m.note,Math.min(1,Math.max(.12,m.note[2]*7.5/this.doc.bpm))*this.rate,true);
           return
@@ -215,14 +265,14 @@ globalThis.StudioAudio = (() => {
       if(jump||end||(this.mode==='bar'&&pos>=this.first+32)){
         if(jump||this.mode==='song')this.resetMotion();
         if(jump){
-          this.scene=doc.scenes.find(s=>s.id===this.queued)||this.scene;
+          this.selectScene(doc.scenes.find(s=>s.id===this.queued)||this.scene);
           this.queued=null;this.first=0;pos=0;
         }else if(this.mode==='bar')pos=this.first;
         else if(this.mode==='loop'){this.first=0;pos=0}
         else{
           const s=doc.scenes[doc.scenes.indexOf(this.scene)+1];
           if(!s){this.stop();this.status();return}
-          this.scene=s;this.first=0;pos=0;
+          this.selectScene(s);this.first=0;pos=0;
         }
         this.pending.length=0;
         for(const v of this.sounding)if(v.c.t.engine!=='kit'&&v.c.t.engine!=='sample')v.gate=0;
@@ -270,7 +320,9 @@ globalThis.StudioAudio = (() => {
       }
       const v={c,pitch,gate,vel:n[3]/127,age:0,ph:0,prev:0,hear,fade:Infinity,amp:1};
       if(BrkVoices[t.engine]){
-        v.synth=c.getSynth();v.synth.noteOn(1,pitch,v.vel,false);
+        v.synth=c.getSynth();
+        v.synth.tone.velocity=v.vel;v.synth.tone.bpm=this.doc.bpm;
+        v.synth.noteOn(1,pitch,v.vel,false);
       }else if(t.engine==='sample'){
         v.buf=this.samples.get(t.asset);if(!v.buf)return;
         v.start=Math.floor(p.start*v.buf.length);v.end=Math.ceil(p.end*v.buf.length);
@@ -290,7 +342,7 @@ globalThis.StudioAudio = (() => {
         v.fall=Math.exp(-1/((.004+.5*p.fall**2)*this.rate));v.mod=1;
       }
       if(!this.active.includes(c))this.active.push(c);
-      this.sounding.push(v);
+      this.sounding.push(v);return v;
     }
     voice(v){
       const c=v.c,p=c.params;

@@ -30,7 +30,12 @@ const ib=(cmd,k,label,cls='')=>btn(cmd,ico(k),'ico '+cls,label);
 const pair=(a,b)=>`<div class="pair">${a}${b}</div>`;
 const pad=x=>String(x).padStart(2,'0');
 const color=t=>palette[t.color];
-const sub=t=>t.engine==='sample'?d.assets[t.asset]?.name:Studio.spec(t.engine)?.presets[t.preset]?.name||engines[t.engine][0];
+function sub(t){
+  if(t.engine==='sample')return d.assets[t.asset]?.name;
+  const patch=Studio.sound(scene(),t);
+  const name=d.sounds?.[Studio.savedIndex(d,patch)]?.name||Studio.spec(t.engine)?.presets[patch.preset]?.name||engines[t.engine][0];
+  return (patch===t?'':'◆ ')+name;
+}
 const pitch=x=>['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'][x%12]+(Math.floor(x/12)-1);
 let d=Studio.demo(),sid=d.scenes[0].id,tid=d.tracks[0].id,bar=0,page='tracks',panel='part';
 let selecting=false,filter='',chosen=new Set(),solo=new Set(),clipboard=null;
@@ -229,7 +234,7 @@ async function hear(id,p,v=107){
   const t=byId(id);if(!t||playing)return;
   try{
     await audio();
-    if(!playing&&byId(id)===t)send({type:'hear',id,note:Studio.note(0,p??t.base,5,v)})
+    if(!playing&&byId(id)===t)send({type:'hear',id,scene:sid,note:Studio.note(0,p??t.base,5,v)})
   }catch{say('Не удалось запустить звук')}
 }
 function stop(){
@@ -248,6 +253,7 @@ async function play(id=sid,first=bar,record=false){
     sid=id;bar=first;queued=null;step=-1;
     send({type:'mode',value:mode});send({type:'quant',value:quant});send({type:'click',value:click});
     if(record)recording=true;
+    if(morph)sendMorph();
     playing=true;send({type:'play',id,bar:first,ticket:local,record});draw();
   }catch{
     if(local!==ticket)return;
@@ -410,13 +416,19 @@ function paint(){
   if(page==='edit'&&panel==='part')paintPart();
   if(motion)motionClock();
   if(readouts.length)updateReadouts();
+  if(page==='edit'&&panel==='sound')paintSound();
+  if(morph)morphClock();
 }
 function draw(){
+  if(padGesture)finishPad();
   header();dock();
   $('#work').innerHTML=page==='tracks'?arrange():page==='mix'?mixView():page==='edit'?editor():sceneView(page==='live');
   $('#side').innerHTML=page==='edit'?editorTools():shortcuts();
   if(node||fallback)send({type:'watch',id:page==='edit'&&panel==='fx'?tid:null});
   if($('#lanes'))drawList();else bindReadouts();
+  // Keep a pad swipe from swallowing the next tap as an inertial scroll.
+  const xy=$('#soundPad');
+  if(xy)xy.addEventListener('touchstart',e=>{if(e.cancelable)e.preventDefault()},{passive:false});
   const grid=$('#gridScroll');
   if(grid){
     if(gridTop===null){
@@ -535,6 +547,7 @@ function action(cmd,id,arg,el,e){
   if(cmd==='motion')return openMotion(id);
   if(cmd==='line')return motionAction(id);
   if(cmd==='close'&&motion)return endMotion(false);
+  if(cmd==='close'&&morph)return endMorph(false);
   const ids=new Set([tid]);
   switch(cmd){
     case 'project':showProject();break;
