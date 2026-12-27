@@ -21,6 +21,7 @@ const icons={
   plus:'M12 5v14M5 12h14',minus:'M5 12h14',check:'M4 12l5 5L20 6',close:'M5 5l14 14M5 19L19 5',
   find:'M17 17l5 5M18 10a8 8 0 1 0-16 0a8 8 0 1 0 16 0',menu:'M3 6h18M3 12h18M3 18h18',
   wave:'M3 9v6m4-9v12m5-16v20m5-16v12m4-8v4',select:'M4 4h16v16H4z',
+  pin:'M9 3h6l-1 7 4 4v1H6v-1l4-4-1-7Zm3 12v6',
   pen:'M4 16L16 4l4 4L8 20H4zM13 7l4 4'
 };
 const esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -352,7 +353,7 @@ function drawList(){
 function toolbar(){
   return `<div class="trackTools"><div class="row tools">
     ${btn('add',ico('plus')+'Дорожка','primary','Добавить дорожку')}
-    ${page==='tracks'&&!selecting?btn('duo','Дуэт','duoLaunch','Дуэт · бас и ударные'):''}
+    ${page==='tracks'&&!selecting?btn('duo','Группа','duoLaunch','Группа · бас и ударные'):''}
     <span class="count" aria-label="Число дорожек">${d.tracks.length}</span>
     ${ib('filter','find','Поиск',filter?'lit':'')}
     ${btn('select',selecting?'Готово':'Выбрать',selecting?'on':'soft')}
@@ -544,6 +545,7 @@ function navigate(value){
   }
 }
 function action(cmd,id,arg,el,e){
+  if(cmd==='pin')return pinAction(id,arg);
   if(cmd==='riff')return riffAction(id,arg);
   if(cmd==='idea')return ideaAction(id);
   if(cmd==='close'&&idea)return endIdea(false);
