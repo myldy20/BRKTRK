@@ -584,6 +584,39 @@
       tap("breaks:pair");
       for(let i=0;i<150 && ui.querySelector("dialog[open]");i++) await wait(40);
       assert(ui.querySelectorAll(".slicePad").length===8,"Imported break missing pads");
+      // Check the actual autosave, including the paths that used to produce
+      // an unreadable sliced clip or reuse the previous track's pad index.
+      const studioApp=studio.contentWindow;
+      const readStudio=async()=>{
+        const read=req=>new Promise((resolve,reject)=>{
+          req.onsuccess=()=>resolve(req.result);
+          req.onerror=()=>reject(req.error);
+        });
+        const db=await read(studioApp.indexedDB.open("brktrk-studio-1"));
+        try{
+          const doc=await read(db.transaction("project").objectStore("project").get("current"));
+          return studioApp.JSON.parse(JSON.stringify(doc));
+        }finally{db.close()}
+      };
+      const pairDoc=await readStudio();
+      const bankId=pairDoc.tracks.at(-1).id;
+      const imported=pairDoc.scenes.find(s=>s.clips[bankId]?.slices);
+      assert(imported&&studioApp.Studio.valid(pairDoc),"Bank pair did not persist");
+      tap("ideas");tap("idea:other");tap("euclid");
+      const edited=await readStudio();
+      const filled=edited.scenes.find(s=>s.id===imported.id).clips[bankId].notes;
+      const hits=imported.clips[bankId].notes;
+      assert(studioApp.Studio.valid(edited)&&filled.length>hits.length&&
+        hits.every(n=>filled.some(a=>JSON.stringify(a)===JSON.stringify(n))),"Euclidean fill corrupted sliced clip");
+      tap("undo");
+      tap("tab:sound");tap("pad:next");tap("pad:hit:15");
+      tap("add");tap("breaks:open");
+      for(let i=0;i<150 && !ui.querySelector(".bankRow");i++) await wait(40);
+      tap("breaks:A:7");
+      for(let i=0;i<150 && !ui.querySelector('[data-do="breaks:add"]:enabled');i++) await wait(40);
+      tap("breaks:add");
+      assert(ui.querySelector(".slicePart .slicePad.focused")?.dataset.slice==="60","Smaller bank inherited old pad");
+      tap("undo");
       tap("page:tracks");
       assert(ui.querySelectorAll(".lane").length===laneCount+1,"A/B should share a sample track");
       tap("undo");

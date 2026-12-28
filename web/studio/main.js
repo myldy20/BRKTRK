@@ -633,7 +633,7 @@ function action(cmd,id,arg,el,e){
   const ids=new Set([tid]);
   switch(cmd){
     case 'project':showProject();break;
-    case 'close':modal.close();break;
+    case 'close':if(!BreakBrowser.close())modal.close();break;
     case 'save':download();break;
     case 'record':capture();break;
     case 'retake':modal.close();take=null;capture();break;

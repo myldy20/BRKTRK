@@ -50,7 +50,9 @@ const BreakBrowser=(()=>{
     if(items){
       change(()=>{
         const t=bank.install(d,scene(),...items);
-        tid=t.id;bar=0;filter='';
+        // change() draws before enter(). A sound editor may still have
+        // a pad selected that does not exist in this smaller bank.
+        tid=t.id;bar=0;filter='';resetEditor();
         if(solo.size)solo.add(tid);
       },true);
       enter(tid,0,'part');
@@ -61,9 +63,11 @@ const BreakBrowser=(()=>{
   // Audition a temporary clip through the actual sampler, including its
   // slice gates, repitch, sidechains and the existing scene's mix.
   function audition(v,loaded){
-    const s=copy(scene()),doc={...d,scenes:[s],tracks:d.tracks.slice(),assets:{...d.assets}};
+    // A solo audition needs neither a copy of the scene nor a transfer
+    // of all the project's PCM buffers on every A/B switch.
+    const s=v.original?{id:sid,bars:loaded.item.bars,clips:{}}:copy(scene());
+    const doc={...d,scenes:[s],tracks:v.original?[]:d.tracks.slice(),assets:v.original?{}:{...d.assets}};
     const t=bank.install(doc,s,loaded);
-    if(v.original){doc.bpm=loaded.item.bpm;s.bars=loaded.item.bars}
     sendAssets(doc);
     send({type:'load',doc:StudioAudio.prepare(doc)});
     send({type:'solo',ids:v.original?[t.id]:solo.size?[...solo,t.id]:[]});
@@ -99,7 +103,12 @@ const BreakBrowser=(()=>{
         }
         if(!active())return;
         if(pair)return finish(items.map(f=>v.cache.get(f)));
-        const running=await ready;
+        // On a suspended audio context resume() can remain pending even
+        // after download. Keep the decoded file usable for import.
+        const running=await Promise.race([ready,new Promise(resolve=>{
+          if(job.signal.aborted)resolve(false);
+          else job.signal.addEventListener('abort',()=>resolve(false),{once:true});
+        })]);
         if(!active())return;
         if(running)audition(v,v.cache.get(v.item));
         else v.error='Звук недоступен. Можно добавить брейк.';
@@ -140,7 +149,8 @@ const BreakBrowser=(()=>{
     const el=$('#bankProgress');
     if(el)el.style.transform='scaleX('+((step%64+1)/64)+')';
   }
+  modal.addEventListener('cancel',e=>{if(view){e.preventDefault();finish()}});
   modal.addEventListener('close',()=>{if(view&&!modal.open)finish()});
   window.addEventListener('pagehide',()=>{if(view)finish(null,false)});
-  return {action,clock,playing:()=>view?.on};
+  return {action,clock,playing:()=>view?.on,close:()=>{if(view){finish();return true}}};
 })();
