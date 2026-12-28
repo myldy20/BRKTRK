@@ -1,48 +1,37 @@
-# Источники звука · Vol. 1 r2
+# BRKTRK Breaks · Live · r3
 
-Рисунки, сбивки, расстановка акцентов и карты пэдов сделаны для BRKTRK. Из сторонних библиотек использованы только одиночные удары. Для них проверены декларации [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/), ссылки и версии указаны ниже. В таблицах приведены идентификаторы Git каждого исходного файла.
+Исходники взяты из открытых записей отдельных барабанных партий на Freesound. На каждой из перечисленных ниже страниц автор указал [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Лицензии и описание исполнения проверены 28 декабря 2026 года. Использованы общедоступные версии HQ MP3. WAV в банке сделаны из этих версий. Идентификаторы в `sourceIds` относятся к Freesound.
 
-В отдельных слоях jungle и breakcore звучат удары из оригинальной барабанной записи, созданной специально для выпуска в Sound. Дополнительные слои бочки и малого синтезированы. Обработка включает изменение высоты и огибающих, наложение микрофонов, фильтрацию, сатурацию, параллельную компрессию, реверс, повторы и перевод в моно 24 кГц.
+Монтаж, смена темпа и высоты, перестановки фраз, повторы, динамическая обработка и карты пэдов сделаны для BRKTRK. В Checkvalve и Nightshift верх другой записи подмешан к основной партии. Для остальных использован последовательный монтаж. Внутри фраз остались временные отклонения, призвуки и акустика исходных записей. Обработка завершена в моно 24 кГц, PCM16. Для 724939 учитывается фактическая длина файла, которая немного отличается от темпа в названии.
 
-## Virtuosity Drums
+| Страница и автор | Материал | SHA-256 файла HQ MP3 |
+|---|---|---|
+| [724939 · djericmark](https://freesound.org/people/djericmark/sounds/724939/) | Spaun · 133 BPM по описанию | `a55b7b646fe4da397be1884e58349d5e93b2280e49621384a736d1eb667c42ab` |
+| [724955 · djericmark](https://freesound.org/people/djericmark/sounds/724955/) | Spaun · 98 BPM | `cae6cbbc0ce31448e43805b3b8d27d1ce503f0cc74e6699658773c81f6bbc5d0` |
+| [799613 · wilhelm_tranberg](https://freesound.org/people/wilhelm_tranberg/sounds/799613/) | Студийная запись · 106 BPM | `15a0473bf3ca573e907e9a638918d1bb4bf87e5288e28520f97714a971f9ac88` |
+| [799615 · wilhelm_tranberg](https://freesound.org/people/wilhelm_tranberg/sounds/799615/) | Студийная запись · 90 BPM | `5b531c45beb65033f720c0d6ce880ee62883994ea71d77bf976aa1d7365179db` |
+| [799605 · wilhelm_tranberg](https://freesound.org/people/wilhelm_tranberg/sounds/799605/) | Студийная запись · 95 BPM | `846a8c2be57782de39c8a7d468665b957f1bd82e34166339353a5b8a956e4378` |
+| [799608 · wilhelm_tranberg](https://freesound.org/people/wilhelm_tranberg/sounds/799608/) | Студийная запись с изменением высоты · 128 BPM | `457500686bf53ec67803f8666ca26428006a7b941e6166dee63872adb790770c` |
+| [799609 · wilhelm_tranberg](https://freesound.org/people/wilhelm_tranberg/sounds/799609/) | Студийная запись с изменением высоты · 130 BPM | `ff84aa36d12bde05728ab8ff3f62ab5da658084d3a39318d43f2c66d154c1f8d` |
+| [431873 · esares](https://freesound.org/people/esares/sounds/431873/) | Pedro Galindo · дубль 2 · 106 BPM | `1ddcec5ddd798bb650a2f00e78d054cb83ec61fd56a065333a8e9fedf252d0e8` |
+| [431874 · esares](https://freesound.org/people/esares/sounds/431874/) | Pedro Galindo · дубль 1 · 106 BPM | `70520f5f5bd60f7f90ee62b3676b4edeeef059e5240d1b0e552b45b6ed4b9dac` |
+| [860523 · lennartgreen](https://freesound.org/people/lennartgreen/sounds/860523/) | Gretsch Renown · 80 BPM | `5ab5f880e94f2694855e344bc2551782537eda2b16474720d3147bbc575ca65a` |
+| [860526 · lennartgreen](https://freesound.org/people/lennartgreen/sounds/860526/) | Gretsch Renown · сбивка на томах · 80 BPM | `66e4f15cc87aae4045ab613708db0bf59d32b5fa88d62de4a327e240bdc9a24b` |
+| [860527 · lennartgreen](https://freesound.org/people/lennartgreen/sounds/860527/) | Gretsch Renown · 160 BPM | `e032f4ff33d14ef8d74905f39d3ee233e314f8f3cf3a7eaccdace6d467e8efae` |
 
-Versilian Studios и Karoryfer Samples. Барабанщик Austin McMahon. Бочка, малый, томы, хэты, райд, крэш и удар по ободу. [Декларация CC0](https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/LICENSE).
 
-| Исходная запись | Git blob |
-|---|---|
-| [kickmic_kick_snon_vl3_rr2.flac](https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/kickmic/kick/kickmic_kick_snon_vl3_rr2.flac) | 27fa04f7fe2f6c7bd47cb8d4c1c3bf481ce328b9 |
-| [kickmic_kick_snon_vl4_rr3.flac](https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/kickmic/kick/kickmic_kick_snon_vl4_rr3.flac) | 1ae69085d041f88d88311cac18002ed5cd6e3874 |
-| [oh_crash_crash_vl3_rr2.flac](https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/oh/crash/oh_crash_crash_vl3_rr2.flac) | f80c919d56e5a7229b6eec4a06a8a5b5b4739ba7 |
-| [oh_hh_closed_vl2_rr2.flac](https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/oh/hh/oh_hh_closed_vl2_rr2.flac) | c31f6fcba85968e8174c1668bde67fe17d80fcb5 |
-| [oh_hh_closed_vl3_rr1.flac](https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/oh/hh/oh_hh_closed_vl3_rr1.flac) | c7f1ee86c09041eeaf3e374b74877e07f30d225c |
-| [oh_hh_closed_vl3_rr3.flac](https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/oh/hh/oh_hh_closed_vl3_rr3.flac) | 219f572818fc646ac067a2e0d7458cd8ec135f24 |
-| [oh_hh_closed_vl4_rr4.flac](https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/oh/hh/oh_hh_closed_vl4_rr4.flac) | 5fc1bdda967e77baeb8accb908b7a2a87948b0fc |
-| [oh_hh_open_vl3_rr2.flac](https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/oh/hh/oh_hh_open_vl3_rr2.flac) | d3b8074d785c30143f7236289ad9365ea0eca0dc |
-| [oh_hh_pedal_vl3_rr3.flac](https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/oh/hh/oh_hh_pedal_vl3_rr3.flac) | c2486f403b1d91b85752e8c9faf9232527b77624 |
-| [oh_htom_center_vl15.flac](https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/oh/htom/oh_htom_center_vl15.flac) | a172ddfc39c79aa78f770f07a08996ad83d82bc1 |
-| [oh_kick_snon_vl4_rr3.flac](https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/oh/kick/oh_kick_snon_vl4_rr3.flac) | 331183e9432e830485e1072039102bd875356674 |
-| [oh_ltom_center_vl15.flac](https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/oh/ltom/oh_ltom_center_vl15.flac) | d019a09528d63b63ad08d01d0fa4ec5d506be622 |
-| [oh_ltom_crossstick_vl7.flac](https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/oh/ltom/oh_ltom_crossstick_vl7.flac) | 31d6e209cbe1c6ba19b7c46d280fe8c490d6dfc3 |
-| [oh_ride_ride_vl2_rr3.flac](https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/oh/ride/oh_ride_ride_vl2_rr3.flac) | 412dfbba709cdcbeda088aa613f6e80da6482ac8 |
-| [oh_snare_center_vl31.flac](https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/oh/snare/oh_snare_center_vl31.flac) | 10718438af2d6b1f8c168d5a6f848d0f9ab3d670 |
-| [oh_snare_rimshot_vl10.flac](https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/oh/snare/oh_snare_rimshot_vl10.flac) | 6d3a02603a3e4baf2cb6634aa0395d719228d8f5 |
-| [snaremic_snare_center_vl28.flac](https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/snaremic/snare/snaremic_snare_center_vl28.flac) | 5c4c1062426811dc4540df06a4945cfac90f1179 |
-| [snaremic_snare_center_vl31.flac](https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/snaremic/snare/snaremic_snare_center_vl31.flac) | 745fae014bbecc415b5e0c1689330b7ae80371a9 |
-| [snaremic_snare_offcenter_vl16.flac](https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/snaremic/snare/snaremic_snare_offcenter_vl16.flac) | 05ab7d13ea1ad66d12280a4e22a80f105f8241cd |
-| [snaremic_snare_offcenter_vl9.flac](https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/snaremic/snare/snaremic_snare_offcenter_vl9.flac) | 91eda13fa1b6115d388b29510bc1249a1d8a4f1d |
-| [snaremic_snare_rimshot_vl10.flac](https://github.com/sfzinstruments/virtuosity_drums/blob/9f04cf9a734527edfbb0a4eee1f674e45bbf71bc/Samples/snaremic/snare/snaremic_snare_rimshot_vl10.flac) | 9de463874b2c68539d5a265b0733a3b1a13378b7 |
+## Монтаж
 
-## Sonic Pi · Freesound
+| Грув | Вариант A | Вариант B |
+|---|---|---|
+| Copperwire | 724939, 724955 | 724939, 724955 |
+| Backstairs | 799613 | 799613 |
+| Faultline | 431873, 431874 | 431873, 431874 |
+| Glassteeth | 799605, 799608, 799609 | 799605, 799608, 799609 |
+| Checkvalve | 799608, 860527 | 799613, 860527 |
+| Nightshift | 799613, 799615 | 799608, 799613, 799615 |
+| Deadbolt | 431874 | 431873, 431874 |
+| Kilnroom | 860523, 860527 | 860523, 860526, 860527 |
 
-Отдельные удары menegass из поставки Sonic Pi. В README набора указаны ссылки на оригиналы Freesound. [Декларация CC0](https://github.com/sonic-pi-net/sonic-pi/blob/f4f8103265c6b670347ba3ea30ac511793911edb/etc/samples/README.md).
 
-| Исходная запись | Git blob |
-|---|---|
-| [drum_bass_hard.flac](https://github.com/sonic-pi-net/sonic-pi/blob/f4f8103265c6b670347ba3ea30ac511793911edb/etc/samples/drum_bass_hard.flac) | 9ed00e338657e157e103868da0fb59c5cac30f8f |
-| [drum_cymbal_closed.flac](https://github.com/sonic-pi-net/sonic-pi/blob/f4f8103265c6b670347ba3ea30ac511793911edb/etc/samples/drum_cymbal_closed.flac) | 8c886e135ec37e3b293112a144b556ef1b545d37 |
-| [drum_snare_hard.flac](https://github.com/sonic-pi-net/sonic-pi/blob/f4f8103265c6b670347ba3ea30ac511793911edb/etc/samples/drum_snare_hard.flac) | d02f1332dcd82afd43fecde00f7ae87c6c496428 |
-| [drum_snare_soft.flac](https://github.com/sonic-pi-net/sonic-pi/blob/f4f8103265c6b670347ba3ea30ac511793911edb/etc/samples/drum_snare_soft.flac) | 8dc76ce1a03bcbc4d74a0902caea5437841bebf4 |
-| [drum_splash_hard.flac](https://github.com/sonic-pi-net/sonic-pi/blob/f4f8103265c6b670347ba3ea30ac511793911edb/etc/samples/drum_splash_hard.flac) | 9e083cddb1590d4f6e3229b95f184a40bb0f702c |
-| [drum_tom_hi_hard.flac](https://github.com/sonic-pi-net/sonic-pi/blob/f4f8103265c6b670347ba3ea30ac511793911edb/etc/samples/drum_tom_hi_hard.flac) | c52cd33688b9aae8b1218261843a275813530d2c |
-| [drum_tom_lo_hard.flac](https://github.com/sonic-pi-net/sonic-pi/blob/f4f8103265c6b670347ba3ea30ac511793911edb/etc/samples/drum_tom_lo_hard.flac) | 43f0ca6b483a1b7e58d0fdec5c705d535c08afc6 |
-| [drum_tom_mid_hard.flac](https://github.com/sonic-pi-net/sonic-pi/blob/f4f8103265c6b670347ba3ea30ac511793911edb/etc/samples/drum_tom_mid_hard.flac) | bc40cee8e967ad1cf503b4a9ca14d854af79d083 |
+В файле сравнения BRKTRK-Breaks-Before-After.mp3 перед каждым новым фрагментом звучит его предыдущая версия. Её [источники перечислены отдельно](SOURCES-R2.md). В WAV, проектах .brks и плеере Live используются только записи из таблицы выше.

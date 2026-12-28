@@ -1,8 +1,10 @@
-# BRKTRK Breaks Vol. 1 · r2
+# BRKTRK Breaks Vol. 1 · Live · r3
 
-Восемь барабанных грувов для BRKTRK Studio. У каждого две петли по два такта в размере 4/4. В A звучит основной рисунок, в B меняются акценты и сбивка перед возвратом на первую долю.
+Восемь грувов для BRKTRK Studio, смонтированных из живых барабанных партий. У каждого две петли по два такта в размере 4/4. В A звучит основной рисунок, в B меняются акценты и сбивка перед возвратом на первую долю.
 
-[Прослушка 0:52](BRKTRK-Breaks-Vol1-r2.mp3) · [Плеер A/B](BRKTRK-Breaks-Vol1-r2.html) · [Каталог JSON](manifest.json)
+[Прослушка 0:52](BRKTRK-Breaks-Live.mp3) · [До и после](BRKTRK-Breaks-Before-After.mp3) · [Плеер A/B](BRKTRK-Breaks-Live.html) · [Каталог JSON](manifest.json)
+
+В «До и после» каждая пара начинается с версии r2. Следом звучит Live с той же воспринимаемой громкостью. Порядок пар — Backstairs, Deadbolt, Copperwire, Faultline, Checkvalve и Kilnroom.
 
 ## В Studio
 
@@ -20,25 +22,25 @@
 
 | Старт | Грув | Жанр | BPM | WAV | Пэды A / B | Проект |
 |---|---|---|---:|---|---:|---|
-| 0:00.0 | **Copperwire** | Jungle | 168 | [A](wav/jungle/01-Copperwire-168-A.wav) · [B](wav/jungle/01-Copperwire-168-B.wav) | 29 / 28 | [.brks](sessions/Copperwire.brks) |
-| 0:06.0 | **Backstairs** | Jungle | 158 | [A](wav/jungle/02-Backstairs-158-A.wav) · [B](wav/jungle/02-Backstairs-158-B.wav) | 26 / 25 | [.brks](sessions/Backstairs.brks) |
-| 0:12.5 | **Faultline** | Breakcore | 198 | [A](wav/breakcore/03-Faultline-198-A.wav) · [B](wav/breakcore/03-Faultline-198-B.wav) | 26 / 26 | [.brks](sessions/Faultline.brks) |
-| 0:17.6 | **Glassteeth** | Breakcore | 186 | [A](wav/breakcore/04-Glassteeth-186-A.wav) · [B](wav/breakcore/04-Glassteeth-186-B.wav) | 30 / 32 | [.brks](sessions/Glassteeth.brks) |
-| 0:23.1 | **Checkvalve** | Neurofunk | 174 | [A](wav/neurofunk/05-Checkvalve-174-A.wav) · [B](wav/neurofunk/05-Checkvalve-174-B.wav) | 25 / 27 | [.brks](sessions/Checkvalve.brks) |
-| 0:29.0 | **Nightshift** | Neurofunk | 172 | [A](wav/neurofunk/06-Nightshift-172-A.wav) · [B](wav/neurofunk/06-Nightshift-172-B.wav) | 23 / 25 | [.brks](sessions/Nightshift.brks) |
-| 0:34.9 | **Deadbolt** | Альт-метал | 106 | [A](wav/alt-metal/07-Deadbolt-106-A.wav) · [B](wav/alt-metal/07-Deadbolt-106-B.wav) | 24 / 25 | [.brks](sessions/Deadbolt.brks) |
-| 0:44.3 | **Kilnroom** | Альт-метал | 132 | [A](wav/alt-metal/08-Kilnroom-132-A.wav) · [B](wav/alt-metal/08-Kilnroom-132-B.wav) | 23 / 23 | [.brks](sessions/Kilnroom.brks) |
+| 0:00.0 | **Copperwire** | Jungle | 168 | [A](wav/jungle/01-Copperwire-168-A.wav) · [B](wav/jungle/01-Copperwire-168-B.wav) | 16 / 16 | [.brks](sessions/Copperwire.brks) |
+| 0:06.0 | **Backstairs** | Jungle | 158 | [A](wav/jungle/02-Backstairs-158-A.wav) · [B](wav/jungle/02-Backstairs-158-B.wav) | 20 / 19 | [.brks](sessions/Backstairs.brks) |
+| 0:12.5 | **Faultline** | Breakcore | 198 | [A](wav/breakcore/03-Faultline-198-A.wav) · [B](wav/breakcore/03-Faultline-198-B.wav) | 15 / 18 | [.brks](sessions/Faultline.brks) |
+| 0:17.6 | **Glassteeth** | Breakcore | 186 | [A](wav/breakcore/04-Glassteeth-186-A.wav) · [B](wav/breakcore/04-Glassteeth-186-B.wav) | 16 / 17 | [.brks](sessions/Glassteeth.brks) |
+| 0:23.1 | **Checkvalve** | Neurofunk | 174 | [A](wav/neurofunk/05-Checkvalve-174-A.wav) · [B](wav/neurofunk/05-Checkvalve-174-B.wav) | 18 / 22 | [.brks](sessions/Checkvalve.brks) |
+| 0:29.0 | **Nightshift** | Neurofunk | 172 | [A](wav/neurofunk/06-Nightshift-172-A.wav) · [B](wav/neurofunk/06-Nightshift-172-B.wav) | 18 / 18 | [.brks](sessions/Nightshift.brks) |
+| 0:34.9 | **Deadbolt** | Альт-метал | 106 | [A](wav/alt-metal/07-Deadbolt-106-A.wav) · [B](wav/alt-metal/07-Deadbolt-106-B.wav) | 14 / 17 | [.brks](sessions/Deadbolt.brks) |
+| 0:44.3 | **Kilnroom** | Альт-метал | 132 | [A](wav/alt-metal/08-Kilnroom-132-A.wav) · [B](wav/alt-metal/08-Kilnroom-132-B.wav) | 8 / 15 | [.brks](sessions/Kilnroom.brks) |
 
 ### Что меняется в паре
 
-- **Copperwire**. Смещённый малый и короткие приоткрытые хэты. В первом такте B малый опережает четвёртую долю на 1/32. В конце петли он играет дробь вокруг удара по тому.
-- **Backstairs**. Райд качается поверх тихих ударов малого. В конце B три тома укладываются в последнюю восьмую.
-- **Faultline**. Короткие обрывы и дроби со сменой высоты. В B после флэма шесть ударов съезжают вниз.
-- **Glassteeth**. Обратные атаки перед малым. В B бочка играет триоль, за ней короткая дробь с пониженной разрядностью.
-- **Checkvalve**. Малый на 2 и 4. В B меняется рисунок бочки между акцентами и появляется ответ ободом.
-- **Nightshift**. В A малый бьёт раз за такт на фоне быстрых хэтов. Во втором такте B он даёт три акцента.
-- **Deadbolt**. Бочка группами 3+3+2. В B после паузы идут два быстрых удара бочки, флэм на малом и проход по томам.
-- **Kilnroom**. Низкий том подхватывает бочку. В B после крэша акценты переходят на райд и возвращаются на томы.
+- **Copperwire**. Два дубля установки Spaun с разной высотой малого. В B акценты сдвигаются, перед возвратом слышна короткая дробь.
+- **Backstairs**. Ускоренная студийная запись. Тихие удары между бочками держат пульс, в B концовку забирает малый.
+- **Faultline**. Широкое начало в половинном темпе, затем короткие повторы. В B к ним добавляется реверс и триоль перед развязкой.
+- **Glassteeth**. Чередование низких и высоких фрагментов, сбитые акценты и обрывы. В B появляется пауза после дроби.
+- **Checkvalve**. На плотный рисунок бочки Gretsch наложены верха второй партии. В B перед последним малым слышна пара быстрых ударов бочки.
+- **Nightshift**. Половинный грув с быстрыми тарелками. Во второй половине B малый выходит на передний план.
+- **Deadbolt**. Крэш и короткая перебивка Педро Галиндо на стыке тактов. В B добавлены двойная бочка и длинная дробь.
+- **Kilnroom**. После частой бочки второй такт звучит вдвое шире. В B малый подводит к проходу по томам.
 
 ## Нарезать WAV вручную
 
@@ -52,8 +54,8 @@ Studio читает [manifest.json](manifest.json) и загружает тол�
 
 ## Проверка
 
-16 WAV PCM16 LE, 24 кГц, моно, по 2,42–4,53 с. Самый длинный общий источник A + B длится 9,06 с. В каждой сцене от 23 до 32 пэдов. Самый короткий слайс занимает 38 мс.
+16 WAV PCM16 LE, 24 кГц, моно, по 2,42–4,53 с. Самый длинный общий источник A + B длится 9,06 с. В каждой сцене от 8 до 22 пэдов. Всего 267. Часть форшлагов и дробей звучит с одного пэда.
 
-В Chromium проверены импорт WAV, нарезка на 32 части, открытие проектов и банки пэдов при ширине экрана 390 пикселей. В движке Studio на 44,1 и 48 кГц проверены повтор каждой сцены и переход A → B. Воспроизведение всех 417 пэдов дополнительно проверено на 48 кГц.
+Тест `node web/studio-breaks.test.cjs` сверяет аудио, ноты и границы слайсов в восьми проектах, проверяет повтор петель в движке Studio и отказ при повреждённых данных.
 
 [Руководство Studio](../../docs/STUDIO_RU.md) · [Сэмплер в PR #31](https://github.com/myldy20/BRKTRK/pull/31) · [Происхождение записей и лицензии](SOURCES.md)

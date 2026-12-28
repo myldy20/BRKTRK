@@ -75,7 +75,7 @@ cpSync(web, dist, {
     if (!name) return true;
     if (name.endsWith('.test.cjs') || name.startsWith('fixtures/')) return false;
     // The downloadable A/B player is self-contained and never precached.
-    if (name === 'breaks/BRKTRK-Breaks-Vol1-r2.html') return true;
+    if (name === 'breaks/BRKTRK-Breaks-Live.html') return true;
     // Keep the public smoke only for CI; Pages deletes it before publishing.
     if (name.endsWith('.html') && name !== 'index.html' && name !== 'studio.html' && name !== 'public-source-browser-smoke.html') return false;
     return true;

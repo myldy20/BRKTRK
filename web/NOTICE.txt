@@ -53,8 +53,9 @@ SOFTWARE.
 
 ## BRKTRK Breaks Vol. 1
 
-The sampler includes original drum arrangements and processed drum sounds.
-Individual hits from Virtuosity Drums (Versilian Studios, Karoryfer Samples,
-Austin McMahon) and the Sonic Pi distribution (menegass) were published
-under CC0 1.0. The bank's SOURCES.md lists the source recordings, versions,
-credits, transformations and license links.
+The Live bank uses original edits of public-domain (CC0 1.0) recordings
+by djericmark, wilhelm_tranberg, Pedro Galindo (published by esares)
+and lennartgreen. See breaks/SOURCES.md for source IDs and edits.
+The before/after preview also contains excerpts of an earlier bank
+using individual CC0 hits from Virtuosity Drums and Sonic Pi.
+See breaks/SOURCES-R2.md for their respective recording credits.
