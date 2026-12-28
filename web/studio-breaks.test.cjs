@@ -28,7 +28,36 @@ async function test(){
   }
   await assert.rejects(K.decode(a,bytes(a.path).slice(0,-2)));
 
-  let pads=0;
+  // A pad just ahead of beat one is normally scheduled in the previous
+  // bar. Isolated bar playback must include it only in its own bar.
+  function checkPickup(d,s,t,pickup){
+    const sr=48000,span=sr*7.5/d.bpm;
+    const assets=[[t.asset,S.decode(d.assets[t.asset].data)]];
+    function heard(mode,bar,cue=false){
+      const e=new StudioAudio.Engine(sr),times=[];
+      e.command({type:'assets',values:assets});
+      const doc=StudioAudio.prepare(d);
+      e.load(doc);e.command({type:'mode',value:mode});
+      const hit=e.hit;
+      e.hit=function(c,n,...args){
+        if(n[0]===32)times.push(this.frames);
+        return hit.call(this,c,n,...args);
+      };
+      e.command({type:'play',id:s.id,bar});
+      if(cue)e.command({type:'cue',id:s.id});
+      const l=new Float32Array(Math.ceil(span*32)+8);
+      e.process(l,l.slice());
+      return times;
+    }
+    const continuous=heard('loop',0);
+    assert.equal(continuous.length,1);
+    assert(Math.abs(continuous[0]-(32+pickup[6]/60)*span)<2);
+    assert.deepEqual(heard('bar',0),[]);
+    assert.deepEqual(heard('loop',0,true),[]);
+    assert.deepEqual(heard('loop',1),[0]);
+    assert.deepEqual(heard('bar',1),[0,Math.ceil(span*32)]);
+  }
+  let pads=0,pickups=0;
   for(const {A,B} of groups){
     const first=await K.decode(A,bytes(A.path)),second=await K.decode(B,bytes(B.path));
     for(const loaded of [first,second]){
@@ -50,6 +79,8 @@ async function test(){
         for(const x of l)peak=Math.max(peak,Math.abs(x));
       }
       assert(peak>.05&&peak<=1,'Silent or invalid output for '+f.id);
+      const pickup=c.notes.find(n=>n[0]===32&&n[6]<0);
+      if(pickup){checkPickup(d,s,t,pickup);pickups++}
       pads+=map.pads.length;
       map.cuts[1]++;assert.notEqual(map.cuts[1],f.cuts[1]);
     }
@@ -74,6 +105,7 @@ async function test(){
     assert.throws(()=>K.install(demo,s,second,first));
     assert.equal(JSON.stringify(demo),prior);
   }
+  assert(pickups>=2,'Expected early second-bar hits in the live bank');
   console.log('Studio breaks PASS · '+groups.length+' A/B pairs · '+pads+' pads');
 }
 test().catch(e=>{console.error(e);process.exitCode=1});

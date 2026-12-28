@@ -381,24 +381,36 @@ globalThis.StudioAudio = (() => {
       if(this.click&&pos%8===0){this.metro=this.rate*.046;this.metHz=pos%32?1024:1536}
       const span=this.rate*7.5/doc.bpm;
       this.anchor=this.frames;this.span=span;this.motion();
+      const start=pos>0&&pos===this.first;
+      const leaving=pos+1>=this.scene.bars*32||(this.mode==='bar'&&pos+1>=this.first+32)||
+        (this.queued&&this.quant==='bar'&&(pos+1)%32===0);
       for(const clip of this.scene.clips){
-        const notes=clip.steps[pos%clip.length];if(!notes)continue;
+        const notes=clip.steps[pos%clip.length];
+        // No pre-roll on a cold start or isolated bar repeat. Pull only
+        // the early downbeat events forward to the first audible frame.
+        const previous=start&&clip.steps[(pos-1)%clip.length];
+        if(!notes&&!previous)continue;
         const c=this.channels.get(clip.id);if(!c)continue;
+        if(previous)for(const event of previous)if(event.early)this.schedule(c,event.n,span,0);
+        if(!notes)continue;
         const amount=(c.t.swing<0?doc.swing:c.t.swing)*.01;
         for(const {n,delay:substep,early} of notes){
-          if(early&&pos+1>=this.scene.bars*32)continue;
+          if(early&&leaving)continue;
           const swing=((pos+(early?1:0))&2)?span*2*amount:0;
-          if(n[4]!==100&&Math.random()*100>=n[4])continue;
-          const repeat=n[5],len=(n[7]?n[7]/60:n[2])*span/repeat;
-          for(let j=0;j<repeat;j++){
-            const delay=substep*span+swing+len*j;
-            const gate=n[7]?len:len*.93;
-            if(!delay)this.hit(c,n,gate,false);
-            else this.pending.push({at:this.frames+Math.round(delay),c,n,len:gate});
-          }
+          this.schedule(c,n,span,substep*span+swing);
         }
       }
       this.next+=span;this.status();
+    }
+    schedule(c,n,span,offset){
+      if(n[4]!==100&&Math.random()*100>=n[4])return;
+      const repeat=n[5],len=(n[7]?n[7]/60:n[2])*span/repeat;
+      for(let j=0;j<repeat;j++){
+        const delay=offset+len*j;
+        const gate=n[7]?len:len*.93;
+        if(!delay)this.hit(c,n,gate,false);
+        else this.pending.push({at:this.frames+Math.round(delay),c,n,len:gate});
+      }
     }
     free(i){
       const v=this.sounding[i];
