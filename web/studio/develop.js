@@ -219,7 +219,11 @@ globalThis.StudioDevelop=(()=>{
     for(const t of d.tracks)if(t!==leader&&members.includes(t.id)&&D.pitched(t))
       replace(t.id,support(scene,t,leader,o,key));
     if(o.kit&&members.includes(o.kit)){
-      const low=o.bass||o.source,heavy=o.slot===2,bridge=o.slot===1;
+      // When a held motif only enters on the last beat, the breakdown
+      // rest can leave the derived bass empty. Anchor the drums to the
+      // surviving motif instead of asking Duo to lock an empty part.
+      const low=o.bass&&D.active(scene,o.bass)?o.bass:o.source;
+      const heavy=o.slot===2,bridge=o.slot===1;
       const rhythm=D.compose(d,scene,{kit:o.kit,bass:low,guide:o.source,keep:'bass',root:key.root,
         style:bridge?'break':heavy?'half':'drive',variant:o.variant*79+o.slot,
         density:bridge?41:heavy?38:79,dialogue:bridge?68:12,reprise:true});

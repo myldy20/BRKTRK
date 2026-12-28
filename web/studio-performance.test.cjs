@@ -132,6 +132,20 @@ async function test(){
     const run=variant=>V.compose(song,verse,{...sparse,slot,variant}).scene.clips[bass.id].notes;
     assert.notDeepEqual(run(1),run(2));
   }
+  {
+    const d=S.project(),s=d.scenes[0],lead=S.add(d,'steel'),bass=S.add(d,'bass'),kit=S.add(d,'kit');
+    S.clip(s,lead.id).notes=[S.note(28,45)];
+    for(const t of [bass,kit])S.clip(s,t.id).notes=[S.note(0,36)];
+    const original=S.copy(s);
+    const f=V.defaults(d,s,lead.id);
+    f.hold.add(lead.id);
+    const all=V.names.map((_,slot)=>V.compose(d,s,{...f,slot}));
+    const breakdown=all[2].scene;
+    assert.deepEqual(breakdown.clips[lead.id],s.clips[lead.id]);
+    assert.deepEqual(breakdown.clips[bass.id].notes,[]);
+    V.stage(d,s,all);
+    assert(S.valid(d));assert.deepEqual(s,original);
+  }
   console.log('Studio master, PCM, 303, rhythmic inserts and riff development PASS');
 }
 test().catch(e=>{console.error(e);process.exitCode=1});
