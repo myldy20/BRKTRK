@@ -88,5 +88,6 @@ try {
   }
 } finally {
   if (server?.listening) await new Promise(ok => server.close(ok));
-  rmSync(root, { recursive: true, force: true });
+  // A Chrome helper may still be flushing the profile after the browser exits.
+  rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 }

@@ -96,5 +96,6 @@ try {
   if (!passed) throw Error("real production Worklet failed to register Modal");
 } finally {
   await new Promise(ok => server.close(ok));
-  rmSync(temp, { recursive: true, force: true });
+  // A Chrome helper may still be flushing the profile after the browser exits.
+  rmSync(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 }
