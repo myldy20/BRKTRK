@@ -5,7 +5,7 @@
 globalThis.StudioAudio = (() => {
   const maxVoices=64, pi2=Math.PI*2;
   function prepare(d){
-    return {bpm:d.bpm,swing:d.swing,tracks:d.tracks,scenes:d.scenes.map(s=>({
+    return {master:d.master,bpm:d.bpm,swing:d.swing,tracks:d.tracks,scenes:d.scenes.map(s=>({
       id:s.id,bars:s.bars,
       slices:Object.fromEntries(Object.entries(s.clips).filter(([,c])=>c.slices).map(([id,c])=>[id,c.slices])),
       silent:new Set(Object.keys(s.clips).filter(id=>s.clips[id].silent)),
@@ -44,7 +44,7 @@ globalThis.StudioAudio = (() => {
   class Channel {
     constructor(t,sr){
       this.sr=sr;this.gain=this.tail=this.l=this.r=0;
-      this.stroke=0;this.last=-1e10;this.gap=Infinity;this.strength=1;
+      this.acid=null;this.stroke=0;this.last=-1e10;this.gap=Infinity;this.strength=1;
       this.subL=this.subR=0;this.band=t.duckMode==='low'?1:0;
       this.reduction=this.minGain=1;this.pool=[];this.t=t;this.strip=new StudioStrip(t,sr);
       this.params={...t.params};
@@ -63,23 +63,74 @@ globalThis.StudioAudio = (() => {
       return v;
     }
   }
+  // Stereo-linked sample peak limiter. No lookahead or extra transport
+  // latency. Hold the gain across neighbouring waveform peaks before release.
+  class Master{
+    constructor(rate){
+      this.rate=rate;this.holdTime=Math.ceil(rate*.008);
+      this.slew=1-Math.exp(-1/(.004*rate));
+      this.reset();
+    }
+    reset(){
+      this.clearMeter();this.atten=1;this.hold=0;
+    }
+    clearMeter(){
+      this.input=this.peak=this.cut=0;
+    }
+    configure(m=StudioFX.master('soft'),snap=false){
+      this.trimTo=10**(m.gain/20);
+      this.cap=10**(m.ceiling/20);
+      this.makeupTo=this.cap*10**(-m.threshold/20);
+      this.release=1-Math.exp(-1000/(this.rate*m.release));
+      this.limitTo=+(m.mode==='limit');this.softTo=+(m.mode==='soft');
+      if(snap||this.trim===undefined){
+        this.trim=this.trimTo;this.makeup=this.makeupTo;
+        this.limit=this.limitTo;this.soft=this.softTo;
+        this.reset();
+      }
+    }
+    process(l,r){
+      const k=this.slew;
+      this.trim+=k*(this.trimTo-this.trim);this.makeup+=k*(this.makeupTo-this.makeup);
+      this.limit+=k*(this.limitTo-this.limit);this.soft+=k*(this.softTo-this.soft);
+      l*=this.trim;r*=this.trim;
+      const peak=Math.max(Math.abs(l),Math.abs(r));
+      this.input=Math.max(this.input,peak);
+      const soft=this.soft,lim=this.limit,raw=1-soft-lim;
+      let mul=raw;
+      if(lim>1e-6){
+        const hot=peak*this.makeup;
+        const gain=hot>this.cap?this.cap/hot:1;
+        if(gain<this.atten){this.atten=gain;this.hold=this.holdTime}
+        else if(this.hold>0)this.hold--;
+        else this.atten=Math.min(gain,this.atten+this.release*(1-this.atten));
+        this.cut=Math.max(this.cut,1-this.atten);
+        mul+=lim*this.makeup*this.atten;
+      }else this.atten=1;
+      const top=this.limitTo?this.cap:1;
+      this.l=Math.max(-top,Math.min(top,l*mul+soft*(l/(1+Math.abs(l)))));
+      this.r=Math.max(-top,Math.min(top,r*mul+soft*(r/(1+Math.abs(r)))));
+      this.peak=Math.max(this.peak,Math.abs(this.l),Math.abs(this.r));
+    }
+  }
   class Engine {
     constructor(rate,notify=()=>{}){
-      this.rate=rate;this.notify=notify;this.frames=0;this.playing=false;this.scene=null;this.anchor=0;this.span=1;this.queued=null;
+      this.rate=rate;this.master=new Master(rate);this.master.configure();this.notify=notify;this.frames=0;this.playing=false;this.scene=null;this.anchor=0;this.span=1;this.queued=null;
       this.next=0;this.step=-1;this.mode='song';this.quant='bar';this.solo=new Set();
       this.channels=new Map();this.sounding=[];this.active=[];this.pending=[];this.samples=new Map();
       this.outL=new Float32Array(1);this.outR=new Float32Array(1);
       this.echo=new Float32Array(Math.ceil(rate));this.roomL=new Float32Array(Math.ceil(rate*.063));
       this.roomR=new Float32Array(Math.ceil(rate*.081));this.seed=429;this.preview=false;
       this.tapId=null;this.split=1-Math.exp(-pi2*160/rate);
-      this.slew=1-Math.exp(-1/(.004*rate));this.click=false;this.metro=0;this.meter=0;
+      this.slew=1-Math.exp(-1/(.004*rate));this.click=false;this.metro=0;
     }
     status(){
       const tap=this.channels.get(this.tapId);
       const reduction=tap?1-tap.minGain:0;
       if(tap)tap.minGain=1;
       this.notify({tapId:this.tapId,slice:tap&&this.frames-tap.when<this.rate*.12?tap.played:null,reduction,ticket:this.ticket,playing:this.playing,scene:this.scene?.id,step:this.step,queued:this.queued,
-        voices:this.sounding.length,level:this.meter});this.meter=0;
+        voices:this.sounding.length,level:this.master.peak,input:this.master.input,cut:this.master.cut});
+      this.master.clearMeter();
     }
     mix(){
       for(const [id,c] of this.channels){
@@ -88,6 +139,7 @@ globalThis.StudioAudio = (() => {
       }
     }
     load(d){
+      this.master.configure(d.master,!this.playing&&!this.sounding.length);
       const scene=d.scenes.find(s=>s.id===this.scene?.id);
       const channels=new Map();
       for(const t of d.tracks){
@@ -183,6 +235,7 @@ globalThis.StudioAudio = (() => {
           return
         }
         case 'load':this.load(m.doc);break;
+        case 'master':this.doc.master=m.value;this.master.configure(m.value,!this.playing&&!this.sounding.length);return;
         case 'assets':this.samples=new Map(m.values);break;
         case 'sound':{
           const c=this.channels.get(m.id);
@@ -291,13 +344,13 @@ globalThis.StudioAudio = (() => {
       this.notify({type:'pcm',bytes,done,rate:this.rate,frames:this.written});
     }
     stop(){
-      this.flush(true);
+      this.flush(true);this.master.reset();
       this.playing=false;this.step=-1;this.queued=null;this.pending.length=0;
-      for(const v of this.sounding)v.fade=Math.min(v.fade,this.rate*.006);
+      for(const v of this.sounding){v.fade=Math.min(v.fade,this.rate*.006);v.stopped=true}
       this.echo.fill(0);this.roomL.fill(0);this.roomR.fill(0);this.metro=0;
       this.resetMotion();
       for(const c of this.channels.values()){
-        c.when=undefined;c.last=-1e10;c.gap=Infinity;c.minGain=c.reduction=1;c.subL=c.subR=0;
+        c.acid=null;c.when=undefined;c.last=-1e10;c.gap=Infinity;c.minGain=c.reduction=1;c.subL=c.subR=0;
       }
       for(const c of this.active)c.strip.clear();
     }
@@ -349,7 +402,10 @@ globalThis.StudioAudio = (() => {
     }
     free(i){
       const v=this.sounding[i];
-      if(v.c.mono===v)v.c.mono=null;
+      if(v.c.mono===v){
+        if(!v.hear&&v.fade===Infinity)v.c.acid={frame:this.frames,charge:v.synth.tone.charge,phase:v.synth.tone.phase,hz:v.synth.tone.current};
+        v.c.mono=null;
+      }
       if(v.synth){v.synth.choke();v.c.pool.push(v.synth)}
       if(v.acoustic)v.c.pool.push(v.acoustic);
       this.sounding[i]=this.sounding[this.sounding.length-1];this.sounding.pop();
@@ -374,7 +430,7 @@ globalThis.StudioAudio = (() => {
             return v;
           }
           // Short crossfade on a detached strike, even if a release remains.
-          v.fade=Math.max(1,this.rate*.004);
+          v.fade=Math.max(1,this.rate*.006);
         }
       }
       if(this.sounding.length>=maxVoices){
@@ -384,7 +440,18 @@ globalThis.StudioAudio = (() => {
       const v={c,pitch,gate,vel:n[3]/127,age:0,ph:0,prev:0,hear,fade:Infinity,amp:1};
       if(BrkVoices[t.engine]){
         v.synth=c.getSynth();
-        if(t.engine==='acid')c.mono=v;
+        if(t.engine==='acid'){
+          const a=v.synth.tone,prev=c.mono,mem=c.acid;
+          if(!hear&&prev&&!prev.hear&&prev.fade>0&&prev.fade!==Infinity&&!prev.stopped){
+            a.startCharge=prev.synth.tone.charge;
+            a.startPhase=prev.synth.tone.phase;
+          }else if(!hear&&mem){
+            const gap=(this.frames-mem.frame)/this.rate;
+            a.startCharge=mem.charge*Math.exp(-gap/.165);
+            a.startPhase=(mem.phase+gap*mem.hz)%1;
+          }
+          c.acid=null;c.mono=v;
+        }
         v.synth.tone.velocity=v.vel;v.synth.tone.bpm=this.doc.bpm;
         if(t.engine==='steel'){
           v.synth.tone.seconds=gate/this.rate;
@@ -507,7 +574,7 @@ globalThis.StudioAudio = (() => {
         let l=0,r=0,send=0,room=0;
         for(let j=this.active.length-1;j>=0;j--){
           const c=this.active[j],strip=c.strip,k=this.slew;
-          strip.process(c.l,c.r,this.doc.bpm);
+          strip.process(c.l,c.r,this.doc.bpm,this.playing&&this.frames===this.anchor?this.step:-1);
           c.gain+=((c.preview||c.enabled?strip.values.gain*.01:0)-c.gain)*k;
           c.balance+=(strip.values.pan/100-c.balance)*k;
           let a=strip.l,b=strip.r;
@@ -549,7 +616,7 @@ globalThis.StudioAudio = (() => {
           const click=.12*Math.sin(this.metro*pi2*this.metHz/this.rate)*this.metro/(this.rate*.046);
           l+=click;r+=click;this.metro--;
         }
-        left[i]=l/(1+Math.abs(l));right[i]=r/(1+Math.abs(r));
+        this.master.process(l,r);left[i]=this.master.l;right[i]=this.master.r;
         if(this.block){
           this.block.setInt16(this.at,Math.round(left[i]*32767),true);
           this.block.setInt16(this.at+2,Math.round(right[i]*32767),true);
@@ -557,11 +624,10 @@ globalThis.StudioAudio = (() => {
           const full=this.written>=this.rate*300;
           if(full||this.at===this.block.byteLength)this.flush(full);
         }
-        this.meter=Math.max(this.meter,Math.abs(left[i]),Math.abs(right[i]));
       }
     }
   }
-  return {Engine,prepare,maxVoices,wav};
+  return {Master,Engine,prepare,maxVoices,wav};
 })();
 if(typeof AudioWorkletProcessor!=='undefined'){
   registerProcessor('brktrk-studio',class extends AudioWorkletProcessor{

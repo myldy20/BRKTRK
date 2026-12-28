@@ -6,19 +6,23 @@ BRKTRK has two browser workspaces. [**Studio**](https://myldy20.github.io/BRKTRK
 
 [Open Studio](https://myldy20.github.io/BRKTRK/studio.html) · [Инструкция на русском](docs/STUDIO_RU.md)
 
-Start with the small demo or create a blank project. Add instruments as needed, select and copy groups across scenes, or tap a part to edit notes, synthesis and effects. Studio includes six performance synths, FM-4, Prism, Steel and 303 with 82 factory patches in total, plus two-operator FM, electronic and acoustic drum models and a sample instrument. Track count has no fixed slot limit. The renderer has a 64-voice budget and device resources determine real-world capacity.
+Start with the small demo or create a blank project. Add instruments as needed, select and copy groups across scenes, or tap a part to edit notes, synthesis and effects. Studio includes six performance synths, FM-4, Prism, Steel and 303 with 85 factory patches in total, plus two-operator FM, electronic and acoustic drum models and a sample instrument. Track count has no fixed slot limit. The renderer has a 64-voice budget and device resources determine real-world capacity.
 
 Tap a pitched part to write riffs. Each pad can capture a complete strum with individual note timing. Practise rebuilding a part in a copy of the scene, or switch to the note grid to edit individual voices.
 
-Open **Идеи** to audition instrument-specific phrases against the current scene. Keep the rhythm, pitches or first two beats and generate a different response. The monophonic 303 uses overlapping gates for slides and velocity for accents.
+Open **Идеи** to audition instrument-specific phrases against the current scene. Keep the rhythm, pitches or first two beats and generate a different response. The monophonic 303 uses overlapping gates for slides and velocity for accents. Try Silver, Square Bite and Warehouse with the XY pad. A coupled ladder filter, residual accent charge and pitch glide give previous 303 parts a different sound.
 
 Open **Группа** in Tracks or the riff editor to compare three local bass and drum arrangements. Keep a player, pin selected attacks or rests, and regenerate just one take. **A B C в лайв** adds all three as editable scenes after the original. Undo removes them together. The same pin grid works in **Идеи** on individual tracks.
+
+Open **Сцены → Развить рифф** to develop a motif into a chorus, bridge or breakdown. Compare the result against the source, protect any parts you want to keep and send individual copies or all three to Live.
 
 On a synth track, open Sound and drag the XY pad to audition a held note or shape a playing part. Explore four operator routings in FM-4 or scan a stereo wavetable in Prism. Blend two patches, save sounds inside the project and give a scene its own patch without duplicating its track. Clip automation takes precedence over patch values.
 
 Steel models a picked guitar or bass string with a movable pickup, a second take and automatic damping for short notes. Combine it with the stereo amplifier and cabinet insert to drive whole chords. On a drum track, switch between electronic and acoustic kits in Sound.
 
-Build and reorder insert effects, draw parameter automation on each clip, or start from a rack preset. Low-band ducking can follow the timing and velocity of a kick. Existing Studio files open with the original filter and drive order.
+Build and reorder insert effects, draw parameter automation on each clip, or start from a rack preset. Low-band ducking can follow the timing and velocity of a kick. Try the tempo-synced dub delay, phaser, wavefolder or beat repeat. Existing Studio files open with the original filter and drive order.
+
+Open **Мастер** in Mixer or Live to set input gain, threshold, sample peak ceiling and release for playback and WAV capture. Older projects without master settings retain the previous soft saturation.
 
 Slice a local file or resample one bar with its effects into a new scene. Find transients, drag boundaries, tune or reverse individual pads and rearrange hits without losing their timing. A scene owns its slice map. Trigger pads over the loop in Live and capture the performance in WAV. The sampler stores up to 12 seconds of 24 kHz mono audio per source.
 
