@@ -106,7 +106,7 @@ function riffPanel(){
   return '<div id="riffEditor">'+
     '<div class="row rTop">'+ib('riff:prev','left','Предыдущий такт')+
     btn('bars',(bar+1)+' / '+barMaxSafe(),'bare','Выбрать такт')+ib('riff:next','right','Следующий такт')+
-    btn('riff:notes','Ноты','soft')+btn('ideas',ico('wave',17)+'Идеи','primary grow')+'</div>'+
+    btn('riff:notes','Ноты','soft')+btn('ideas','Идеи','primary grow')+btn('duo','Группа','on')+'</div>'+
     (z===1?pair(...[0,1].map(i=>btn('riff:half:'+i,i?'Доли 3–4':'Доли 1–2',offset%32===16*i?'on':'soft'))):'')+
     '<div class="riffGrid">'+cells+'</div>'+
     (state.range?'<div class="row rActions"><small>'+(state.anchor===null?'Нажми первый шаг':'Нажми последний шаг')+'</small>'+btn('riff:range','Отмена','soft')+'</div>':

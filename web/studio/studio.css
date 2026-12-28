@@ -551,3 +551,79 @@ dialog.duet section{gap:11px;padding:13px 16px 0;grid-template-columns:minmax(0,
 #ideaSettings .ideaRange{display:flex;align-items:center;gap:10px;color:var(--dim)}
 .ideaRange input{flex:1}
 @media(max-height:755px){.ideaModal section{gap:8px;padding:12px 14px}.ideaHelp{font-size:.76rem}}
+
+/* Three takes share the same player and one set of held steps. */
+.duetSlots,.pinRows{display:flex;gap:6px;min-width:0}
+.duetSlots button{display:grid;flex:1;gap:2px;justify-items:center;min-width:0;padding:7px 1px;
+  color:var(--slot);font-size:.82rem;background:color-mix(in srgb,var(--slot) 11%,#141b27)}
+.duetSlots button b{font-size:1.12rem}
+.duetSlots .current{color:#0c1920;background:var(--slot)}
+.duet .duetVariants{gap:3px;padding:2px 4px}
+.duetVariants .ico{min-width:36px;width:36px}
+.duetVariants b{min-width:36px;text-align:center;font-size:.8rem}
+.duetVariants button{padding-inline:6px}
+.duetApply{display:flex;gap:7px}
+.duetApply button{flex:1;padding-inline:6px}
+.duetApply .primary{flex:1.24}
+.duetReport{line-height:1.4;margin:0;font-size:.8rem}
+.duetPanel[hidden],#ideaPlot[hidden]{display:none}
+.pinRows button{flex:1;min-width:0;padding-inline:2px;font-size:.81rem}
+.ideaPins{display:flex;gap:7px;align-items:center}
+.ideaPins label{flex:1}
+.ideaPins label small:empty{display:none}
+.ideaPins [data-idea=lock]{width:100%;font-size:.84rem;padding-inline:5px}
+.pinToggle,.duetVariants .pinToggle{font-size:.82rem;padding:0 8px;color:#dfebfa;min-height:44px;white-space:nowrap}
+.pinToggle.on,.duetVariants .pinToggle.on{color:var(--mint)}
+.pinPanel,.duet section.pinPanel,.ideaModal section.pinPanel{display:grid;gap:7px;min-width:0;
+  border-radius:12px;background:#101822;border:1px solid var(--line);grid-template-columns:minmax(0,1fr);padding:9px}
+.pinNav{justify-content:center;gap:3px}
+.pinNav small{min-width:150px;text-align:center}
+.pinNav .ico{min-height:40px}
+.pinGrid{display:grid;gap:4px;grid-template-columns:repeat(8,minmax(0,1fr))}
+.pinStep{position:relative;display:grid;justify-items:center;align-content:center;min-height:49px;padding:1px;
+  border-radius:7px;gap:1px;font-size:.78rem;background:#1c2634;color:#8498af}
+.pinStep:nth-child(4n+1){border-left:2px solid #60728c}
+.pinStep small{font-size:.7rem;color:inherit}
+.pinStep.hit{color:#84ebcd;background:#1d383b}
+.pinStep.held{background:#fdc47e;color:#181f26}
+.pinStep svg{position:absolute;right:1px;top:2px}
+.pinBatch button{min-height:40px;padding-inline:7px;font-size:.82rem}
+.pinPanel>small{font-size:.77rem;line-height:1.4}
+@media(max-width:385px){
+ .rTop,.pinRows{gap:4px}
+ .rTop button{font-size:.78rem;padding-inline:4px}
+ .rTop .ico{min-width:33px;width:33px}
+ .rTop .bare{min-width:38px}
+ .pinRows button,.duetVariants .pinToggle,.pinToggle{font-size:.765rem;padding-inline:4px}
+ .duetVariants button{font-size:.82rem}
+ .pinStep{font-size:.69rem}
+}
+
+/* Output strip and controls share the transport in Mixer and Live. */
+.masterBtn{width:100%;display:grid;grid-template-columns:auto auto minmax(28px,1fr) 60px auto;gap:9px;
+ margin:10px 0 4px;padding:0 10px;background:#1d2a32;border:1px solid #35504d}
+.masterBtn b{color:var(--mint)}
+.masterBtn small{font-weight:500}
+.outScale{height:7px;border-radius:6px;overflow:hidden;background:#394552}
+.outScale i{display:block;height:100%;background:var(--mint);width:0;transition:width 60ms linear}
+.outScale i.hot{background:#ffae79}
+.masterMeter{display:grid;gap:10px;border:1px solid var(--line);padding:14px 11px;border-radius:12px;background:var(--bg)}
+.outLine{display:grid;grid-template-columns:63px 1fr 75px;gap:8px;align-items:center}
+.outLine output,.masterBtn output{font-size:.8rem;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.masterModes{display:flex;gap:5px}
+.masterModes button{flex:1;padding-inline:3px;font-size:.85rem}
+.masterFaders .slider{grid-template-columns:70px 1fr 70px;gap:6px}
+.masterFaders output{font-size:.83rem;white-space:nowrap}
+@media(max-width:380px){
+ .masterBtn{padding:0 6px;gap:5px;font-size:.82rem}
+ .masterBtn small,.masterModes button{font-size:.78rem}
+}
+.bandTabs{gap:4px;background:#0d131d;border-radius:12px;padding:3px}
+.bandTabs button{font-size:.87rem;padding-inline:4px;background:transparent}
+.bandTabs .on{background:#223d38}
+.duetSlots.formSlots button{font-size:.88rem;display:flex}
+.formHold{gap:6px}
+.formHold button{font-size:.84rem;padding:6px;overflow-wrap:anywhere}
+@media(max-width:370px){
+ .duetSlots.formSlots button,.bandTabs button{font-size:.77rem}
+}

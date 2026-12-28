@@ -299,7 +299,11 @@ document.addEventListener('input',e=>{
   if(k==='euclid'){euclid=value;el.nextElementSibling.value=value;return}
   const id=el.dataset.target,t=byId(id);
   if(gesture!==el){history(snapshot());gesture=el;$('#head [data-do=undo]').disabled=false}
-  if(id==='project'){
+  if(id==='master'){
+    d.master??=FX.master('soft');
+    d.master[k]=value;display=FX.masterFields[k][4](value);
+    send({type:'master',value:d.master});
+  }else if(id==='project'){
     d[k]=value;send({type:'tempo',bpm:d.bpm,swing:d.swing});header();
   }else if(k.startsWith('held.')){
     display=editHeldFx(t,k.slice(5),value);

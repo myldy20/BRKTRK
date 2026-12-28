@@ -16,7 +16,7 @@ globalThis.StudioDuo=(()=>{
     const choose=list=>list.find(t=>t.id===focus)||list.find(t=>active(s,t.id)&&!t.mute&&!s.clips[t.id]?.silent)||list[0];
     const kit=choose(d.tracks.filter(t=>t.engine==='kit'))?.id||'';
     const bass=choose(pool.filter(nominalBass))?.id||'';
-    const guides=pool.filter(t=>t.id!==bass&&active(s,t.id));
+    const guides=pool.filter(t=>t.id!==bass&&active(s,t.id)&&!t.mute&&!s.clips[t.id]?.silent);
     const guide=guides.find(t=>t.id===focus)||choose(guides.filter(t=>/rhythm|riff|ритм|рифф/i.test(t.name)))||choose(guides);
     const haveKit=active(s,kit),haveBass=active(s,bass);
     const keep=haveBass&&(!haveKit||focus===bass)?'bass':haveKit&&(!haveBass||focus===kit)?'kit':'';
@@ -125,6 +125,17 @@ globalThis.StudioDuo=(()=>{
     const anchors=sorted(riff).filter(i=>weight(riff.get(i))>=.7);
     const pool=[...new Set([...range(16).map(i=>i*2),...riff.keys(),...low.keys(),...drums.keys()])];
     const open=pool.filter(i=>i<ending),fixedBass=sorted(low),fixedKick=sorted(drums);
+    // Keep a written attack (or a rest) in the candidate pool from the
+    // beginning, so the other player can answer it. Pins beat any reprise.
+    const forced={k:[],b:[]},free={};
+    for(const part of ['k','b']){
+      const fixed=f.constraints?.[part];
+      if(fixed)for(const [i,n] of fixed)if(n)forced[part].push(i);
+      const reprise=f.returning&&prev&&prev[part].some(i=>i<16);
+      if(reprise)for(const i of prev[part])if(i<16&&!fixed?.has(i))forced[part].push(i);
+      free[part]=i=>i<ending&&!fixed?.has(i)&&(!reprise||i>=16);
+    }
+    const allowed={k:open.filter(free.k),b:open.filter(free.b)};
     // Vary the tail of the response and bring the opening accents back
     // two bars later. A new chord or a fixed player can override the motif.
     const reuse=(role,i)=>prev?.[role].includes(i)?(i<16?1.25:.42):0;
@@ -134,7 +145,8 @@ globalThis.StudioDuo=(()=>{
     const offbeat=i=>(i&2)!==0;
     const footing=i=>(i===0?2.4:0)+ref(i)*1.4+beat(i)*(heavy?1.05:.55);
     const kickScore=i=>footing(i)+reuse('k',i)+(offbeat(i)&&!heavy?.45:0)-(back.includes(i)?1.1:0);
-    const bassScore=i=>footing(i)+reuse('b',i)+(offbeat(i)&&answer?.44:0);
+    const bassScore=i=>footing(i)+reuse('b',i)+(offbeat(i)&&answer?.44:0)+
+      (f.reply&&!riff.has(i)&&(riff.has(i-2)||riff.has(i-4))?.87:0);
     const kBase=(half?1.65:heavy?3.3:2.5)+density*(heavy?5.4:4.5);
     const bBase=(half?1.6:2.25)+density*(heavy?6:5.4);
     // When a player is fixed, favour their loud attacks over quiet passing
@@ -148,13 +160,15 @@ globalThis.StudioDuo=(()=>{
       // Either player can propose the initial accents. The other chooses
       // some to share, then spends the remaining attacks in the gaps.
       const bassLeads=keep==='bass'||(!keep&&n%2===1);
-      const lead=bassLeads?(keep?fixedBass:pick(open,bCount,bassScore,rand)):
-        (keep?fixedKick:pick(open,kCount,kickScore,rand));
+      const lead=bassLeads?(keep?fixedBass:pick(allowed.b,bCount,bassScore,rand,forced.b)):
+        (keep?fixedKick:pick(allowed.k,kCount,kickScore,rand,forced.k));
+      const role=bassLeads?'k':'b',pinned=forced[role];
       const count=bassLeads?kCount:bCount,own=bassLeads?kickScore:bassScore;
       const hits=Math.round(Math.min(lead.length,count)*couple);
-      const shared=pick(lead.filter(i=>i<ending),Math.max(hits,lead.length?1:0),i=>
-        own(i)+delta(i)*.82+weight((bassLeads?low:drums).get(i))*1.55,rand);
-      const second=pick(open,count,i=>own(i)+(lead.includes(i)?-3:
+      const match=Math.max(hits,lead.length?1:0)-overlap(pinned,lead);
+      const shared=pick(lead.filter(free[role]),Math.min(count,pinned.length+match),i=>
+        own(i)+delta(i)*.82+weight((bassLeads?low:drums).get(i))*1.55,rand,pinned);
+      const second=pick(allowed[role],count,i=>own(i)+(lead.includes(i)?-3:
         lead.some(x=>(i-x===2||i-x===4))?.22+dialogue*.6:0),rand,shared);
       const k=bassLeads?second:lead,b=bassLeads?lead:second;
       const together=overlap(k,b),min=Math.min(k.length,b.length);
@@ -177,7 +191,7 @@ globalThis.StudioDuo=(()=>{
     for(const i of plan.k){
       const shared=plan.b.includes(i);
       hit(i,36,(i===0?116:92)+beat(i)*6+(shared?9:0)+weight(low.get(i)||riff.get(i))*6,
-        (low.get(i)||riff.get(i))?.dt??0);
+        f.constraints?.b.get(i)?.[6]??(low.get(i)||riff.get(i))?.dt??0);
     }
     for(const i of back)hit(i,38,half?121:111,drive?0:3);
     const skip=new Set(back);
@@ -215,9 +229,9 @@ globalThis.StudioDuo=(()=>{
     let beam=[{cost:0,path:[]}];
     for(const [j,e] of events.entries()){
       const root=roots[e.pos],last=j===events.length-1;
-      const target=roots[(events[j+1]?.pos??((bar+1)*32))%roots.length];
-      const fixed=j===0||e.change;
-      const options=new Set([root]);
+      const target=events[j+1]?.held??roots[(events[j+1]?.pos??((bar+1)*32))%roots.length];
+      const fixed=j===0||e.change||e.held!==undefined;
+      const options=new Set([e.held??root]);
       if(!fixed){
         for(const off of [7,12,...(e.shared?[]:[5,...e.colour])])
           if(root+off<=51)options.add(root+off);
@@ -250,13 +264,14 @@ globalThis.StudioDuo=(()=>{
     let tones=0;
     const events=plan.b.map(i=>{
       const pos=bar*32+i,shared=plan.k.includes(i);
-      const dt=(drums.get(i)||riff.get(i))?.dt??(shared?0:3);
+      const held=f.constraints?.b.get(i);
+      const dt=held?.[6]??f.constraints?.k.get(i)?.[6]??(drums.get(i)||riff.get(i))?.dt??(shared?0:3);
       const at=pos*60+(pos?dt:Math.max(0,dt))+(i&2?Math.round(1.2*swing):0);
       for(const [x,n] of riff)if(x<=i)tones=n.tones;
       const major=!!(tones&(1<<((roots[pos]+4)%12)));
       const colour=f.scale?[3,4,9,10].filter(n=>f.scale.includes((roots[pos]+n-f.key)%12)):
         [major?4:3,major?9:10];
-      return {pos,i,shared,dt,at,colour,
+      return {pos,i,shared,dt,at,colour,held:held?held[1]-transpose:undefined,
         change:riff.has(i)&&roots[pos-1]!==roots[pos]};
     });
     for(const [j,e] of events.entries()){
@@ -271,7 +286,7 @@ globalThis.StudioDuo=(()=>{
       const short=!shared&&(i%4||path[j]>roots[pos]+8);
       const gate=bridge?.96:short?.47+.15*rand():style==='drive'?.66:style==='half'?.94:.88-density*.09;
       const v=(i===0?116:shared?104:short?76:88)+beat(i)*6+rand()*10-5;
-      out.push(note(pos,path[j]+transpose,v,dt,Math.max(1,Math.floor(Math.min(distance-4,gate*distance)))));
+      out.push(note(pos,clamp(path[j]+transpose,0,127),v,dt,Math.max(1,Math.floor(Math.min(distance-4,gate*distance)))));
     }
   }
   function compose(d,s,o){
@@ -299,7 +314,8 @@ globalThis.StudioDuo=(()=>{
       const back=keep==='kit'?sorted(hands[bar]).filter(i=>[38,40].includes(hands[bar].get(i).p)):
         style==='half'?[16]:[8,24];
       const f={bar,variant:o.variant,bars:s.bars,style,back,keep,density,dialogue,roots,ending,stats,swing,transpose,
-        key:o.root,scale:o.scale,
+        key:o.root,scale:o.scale,constraints:o.constraints?.[bar],reply:o.reply,
+        returning:o.reprise&&bar%4===2&&roots[bar*32]===roots[(bar-2)*32],
         riff:groove[bar],drums:keep==='kit'?kicks[bar]:new Map(),low:keep==='bass'?low[bar]:new Map(),
         prev:plans[bar-2]||plans[bar-1]};
       const plan=pairBar(f,rand);plans.push(plan);
