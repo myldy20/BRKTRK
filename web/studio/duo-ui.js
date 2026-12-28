@@ -23,6 +23,7 @@ function duetSetup(controls){
     '<small>'+(o.guide?'Опора задаёт акценты. Бас учитывает тональность, аккорды и сбивки. ':'')+hint+'</small></details>';
 }
 function duetView(){
+  if(duet.developing)return formView();
   const {o,before,only,on}=duet,s=scene(),scroll=modal.scrollTop;
   const toggle=(id,title,lit,off=false)=>btn('duo:'+id,title,lit?'on':'','','aria-pressed="'+lit+'" '+(off?'disabled':''));
   const control=(key,a,b)=>'<label class="duetRange"><span>'+a+'</span><input type="range" data-duet="'+key+
@@ -42,7 +43,7 @@ function duetView(){
   const controls='<div class="duetChoices">'+duetMenu('keep','Сочинить',modes)+
     duetMenu('style','Грув '+letter(o.slot),[['break','Брейк'],['half','Полтемпа'],['drive','Драйв']])+'</div>'+
     '<div class="duetRanges">'+control('dialogue','Вместе','Диалог')+control('density','Реже','Плотнее')+'</div>';
-  popup('Группа · бас и ударные',
+  popup('Группа · бас и ударные',(duet.form?bandTabs():'')+
     '<div class="duetSlots">'+slots.join('')+'</div>'+
     '<div class="duetPanel" '+(duet.pinOpen?'hidden':'')+'><div id="duetPlot"></div><div id="duetLegend" class="row"></div></div>'+
     '<div class="duetPlayer row">'+btn('duo:listen',ico(on?'stop':'play'),'duetPlay primary',on?'Стоп':'Слушать')+
@@ -74,11 +75,15 @@ function duetPlot(){
     });
     return '<small>'+name+'</small><svg viewBox="0 0 320 16" preserveAspectRatio="none" fill="'+color+'" aria-hidden="true">'+blocks.join('')+'</svg>';
   }
-  const guide=duet.o.guide&&duet.o.guide!==duet.o.bass?lane('Рифф',duet.guide[index],'#77c5ff',true):'';
-  $('#duetPlot').innerHTML=guide+lane('Хэт +',hats,'#ad9bff')+lane('Малый',snare,'#ffc16f')+
-    lane('Бочка',kick,'#ff9194')+lane('Бас',bass,'#71edbc',true)+'<div class="duetRail"><i></i></div>';
+  const dev=duet.developing;
+  const guide=dev?lane('Было',duet.guide[index],'#849bb2',true)+lane('Стало',duet.derived[index],'#77c5ff',true):
+    duet.o.guide&&duet.o.guide!==duet.o.bass?lane('Рифф',duet.guide[index],'#77c5ff',true):'';
+  const kit=dev&&!duet.form.kit?'':(dev?'':lane('Хэт +',hats,'#ad9bff'))+
+    lane('Малый',snare,'#ffc16f')+lane('Бочка',kick,'#ff9194');
+  const low=dev&&(!duet.form.bass||duet.form.bass===duet.form.source)?'':lane('Бас',bass,'#71edbc',true);
+  $('#duetPlot').innerHTML=guide+kit+low+'<div class="duetRail"><i></i></div>';
   const label='Вместе '+together+' из '+kick.size;
-  $('#duetLegend').innerHTML='<small>'+ (kick.size?label:'Без бочки')+'</small>'+
+  $('#duetLegend').innerHTML='<small>'+ (dev?(before?'Оригинал':Develop.names[duet.form.slot]):kick.size?label:'Без бочки')+'</small>'+
     '<div class="row">'+(bars>1?ib('duo:left','left','На такт назад'):'')+
     '<small>Такт '+(index+1)+' / '+bars+'</small>'+(bars>1?ib('duo:right','right','На такт вперёд'):'')+'</div>';
   duetCursor(pos);
@@ -104,6 +109,7 @@ function duetSlot(slot){
   return {...v,draft:Band.withPins(v.draft,m.o,m.pins)};
 }
 function duetBuild(){
+  if(duet.developing)return formBuild();
   const {o}=duet,s=scene();
   const v=duetSlot(o.slot);
   duet.proposal=v.proposal;
@@ -119,7 +125,7 @@ function duetLoad(){
   const {draft,before,only}=duet;
   const doc=before?{...d,scenes:[scene()]}:draft.doc;
   send({type:'load',doc:StudioAudio.prepare(doc)});
-  send({type:'solo',ids:only?Object.values(draft.ids):[]});
+  send({type:'solo',ids:only?(duet.developing?[duet.form.source]:Object.values(draft.ids)):[]});
 }
 async function duetPlay(){
   const token=++ticket;
@@ -140,7 +146,8 @@ function duetStop(){
 }
 function endDuet(apply,stage=false,leave=false){
   const {draft,duplicate,resume,at,o,on}=duet;
-  const takes=stage?duet.slots.map((_,i)=>duetSlot(i).draft):null;
+  const form=duet.developing?duet.form:null;
+  const takes=stage?duet.slots.map((_,i)=>form?formDraft(i):duetSlot(i).draft):null;
   duetStop();duet=null;
   modal.classList.remove('duet');modal.close();
   send({type:'mode',value:mode});send({type:'click',value:click});
@@ -149,30 +156,32 @@ function endDuet(apply,stage=false,leave=false){
     return;
   }
   change(()=>{
-    const next=stage?Band.stage(d,scene(),takes)[o.slot]:Duo.apply(d,scene(),draft,duplicate);
+    const next=form?Develop.stage(d,scene(),takes||[draft])[stage?form.slot:0]:stage?Band.stage(d,scene(),takes)[o.slot]:Duo.apply(d,scene(),draft,duplicate);
     sid=next.id;bar=0;page=stage?'live':'tracks';filter='';solo.clear();
     if(stage)mode='loop';
     resetEditor();
   });
   window.scrollTo(0,0);
   if(stage&&(resume||on))play(sid,0);
-  say(stage?'Три сцены в лайве · исходник сохранён':duplicate?'Вариант в копии · исходник сохранён':'Партии добавлены в сцену');
+  say(stage?'Три сцены в лайве · исходник сохранён':form||duplicate?'Вариант в копии · исходник сохранён':'Партии добавлены в сцену');
 }
 function duetAction(id,arg,transport=null){
   if(!id){
     if(recording||starting?.record){modal.close();say('Сначала останови запись');return}
     const index=playing?Math.max(0,step>>5):page==='edit'?bar:0;
     const resume=transport?.resume??playing,at=transport?.at??index;
-    const slots=Band.settings();
+    const slots=Band.settings(),form=Develop.defaults(d,scene(),page==='edit'?tid:null);
+    if(form){form.cache=[];form.versions=[1,1,1]}
     stop();
-    duet={o:{...Duo.defaults(d,scene(),page==='edit'?tid:null),...slots[0]},index,slots,cache:[],
+    duet={form,developing:!!(form&&transport?.develop),o:{...Duo.defaults(d,scene(),page==='edit'?tid:null),...slots[0]},index,slots,cache:[],
       resume,at,pins:Pins.create(),only:false,on:false,step:-1,before:false};
     modal.scrollTop=0;
     duetBuild();duetView();return;
   }
   if(!duet)return;
   const {o}=duet;
-  duet.expanded=$('#duetSetup').open;
+  if(duet.developing)duet.form.expanded=$('#duetSetup').open;
+  else duet.expanded=$('#duetSetup').open;
   if(id==='listen'){if(!duet.on)return duetPlay();duetStop()}
   if(id==='apply'||id==='stage')return endDuet(true,id==='stage');
   if(id==='slot'){

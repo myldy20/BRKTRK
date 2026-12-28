@@ -11,6 +11,20 @@ globalThis.StudioFX=(()=>{
   const tone=v=>(v-50)*.24;
   const beat=v=>Math.round(v*.07);
   const types={
+    dub:{name:'Даб-эхо',info:'Пинг-понг с фильтром и приглушением во время игры',params:{
+      time:['Интервал',50,v=>['1/16','1/8','3/16','1/4','3/8'][Math.round(v*.04)]],
+      feedback:['Повторы',48,pct],filter:['Яркость',56,v=>hz(580*18**(v*.01))],
+      duck:['Приглушить',49,pct],mix:['Смесь',32,pct]}},
+    phaser:{name:'Фейзер',info:'Шесть ступеней и стереодвижение',params:{
+      rate:['Скорость',36,v=>(.045*100**(v*.01)).toFixed(2)+' Гц'],
+      width:['Размах',72,pct],feedback:['Резонанс',43,pct],mix:['Смесь',50,pct]}},
+    fold:{name:'Фолдер',info:'Новые обертоны с сохранением низа',params:{
+      gain:['Сгиб',49,pct],body:['Чистый низ',66,pct],tone:['Яркость',54,v=>hz(900*15**(v*.01))],
+      mix:['Смесь',47,pct]}},
+    repeat:{name:'Нарезка',info:'Захват фрагмента и повтор в темпе',params:{
+      slice:['Фрагмент',50,v=>['1/32','1/16','1/8'][Math.round(v*.02)]],
+      count:['Удары',50,v=>['2','4','8'][Math.round(v*.02)]],
+      tail:['Хвост',64,pct],mix:['Смесь',70,pct]}},
     low:{name:'Фильтр',info:'Срез верхних частот',params:{
       freq:['Частота',75,v=>hz(freq(v))]}},
     high:{name:'Срез низа',info:'Убирает гул и лишний бас',params:{
@@ -35,6 +49,16 @@ globalThis.StudioFX=(()=>{
       rate:['Период',43,v=>['1/16','1/8','3/16','1/4','3/8','1/2','3/4','1 такт'][beat(v)]],
       depth:['Глубина',64,pct],shape:['Резкость',24,pct]}}
   };
+  // Absent in earlier documents, which always ran the soft saturator.
+  const master=(mode='limit')=>({mode,gain:mode==='limit'?-3:0,threshold:-2,ceiling:-1,release:125});
+  const masterFields={
+    gain:['Вход',-24,12,.5,db],threshold:['Порог',-24,0,.5,db],
+    ceiling:['Потолок',-12,0,.1,db],release:['Возврат',20,800,5,time]
+  };
+  function validMaster(m){
+    return m===undefined||obj(m)&&['limit','soft','off'].includes(m.mode)&&
+      Object.entries(masterFields).every(([key,[,min,max]])=>Number.isFinite(m[key])&&m[key]>=min&&m[key]<=max);
+  }
   const bus={
     gain:['Уровень',0,125,pct],pan:['Панорама',-100,100,v=>v<0?'Л '+Math.abs(v):v>0?'П '+v:'Центр'],
     echo:['Эхо · 3/16',0,100,pct],room:['Комната',0,100,pct],duck:['Глубина',0,100,pct],
@@ -53,7 +77,13 @@ globalThis.StudioFX=(()=>{
       ['amp',{gain:63,tone:61,tight:68,level:55}],['eq',{low:52,mid:46,high:56}],['high',{freq:25}]]],
     ['Чистый комбо','Компрессор → усилитель → хорус',[
       ['comp',{threshold:54,ratio:29,attack:16,makeup:12}],['amp',{gain:12,tone:75,tight:42,level:74}],
-      ['chorus',{width:32,mix:18}]]]
+      ['chorus',{width:32,mix:18}]]],
+    ['Кислота в стерео','Фейзер → даб-эхо',[
+      ['phaser',{rate:25,width:76,feedback:39,mix:33}],['dub',{time:50,feedback:50,duck:64,mix:24}]]],
+    ['Рваный брейк','Нарезка → фолдер → EQ',[
+      ['repeat',{slice:0,count:0,tail:52,mix:57}],['fold',{gain:43,body:93,mix:25}],['eq',{mid:43,high:54}]]],
+    ['Говорящий бас','Фолдер → фейзер → компрессор',[
+      ['fold',{gain:66,body:90,mix:39}],['phaser',{rate:39,width:70,feedback:60,mix:29}],['comp',{threshold:68,makeup:9}]]]
   ];
   function make(id,type,p={}){
     const params={};
@@ -93,7 +123,7 @@ globalThis.StudioFX=(()=>{
     if(p.id==='tune')return Math.round((v-.5)*48)+' ст.';
     if(p.plainRange){
       const [a,b]=p.plainRange;
-      const value=p.plainCurve==='exponential'?a*(b/a)**v:a+v*(b-a);
+      const value=p.plainCurve==='exponential'?a*(b/a)**v:a+(p.plainCurve==='quadratic'?v*v:v)*(b-a);
       if(p.unit==='ms'&&value>=1000)return (value/1000).toFixed(2)+' с';
       if(p.unit==='Hz'&&value>=1000)return (value/1000).toFixed(1)+' кГц';
       const unit={ct:'ц.',Hz:'Гц',ms:'мс',st:'ст.'}[p.unit]||p.unit;
@@ -176,5 +206,5 @@ globalThis.StudioFX=(()=>{
     }
     return list;
   }
-  return {synthValue,types,bus,recipes,units,add,remove,canMove,removeSoundLanes,targets,validTrack,validLanes,curve,compile};
+  return {master,masterFields,validMaster,synthValue,types,bus,recipes,units,add,remove,canMove,removeSoundLanes,targets,validTrack,validLanes,curve,compile};
 })();

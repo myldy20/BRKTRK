@@ -498,6 +498,13 @@
       assert(launches()[2].textContent.includes("Ответ"),"Missing B response");
       tap("undo");
       assert(launches().length===3,"Band should undo in one step");
+      tap("page:scenes");tap("form:open");tap("duo:stage");
+      assert(launches().length===6&&launches()[3].textContent.includes("Брейкдаун"),"Missing derived scenes");
+      tap("undo");
+      assert(launches().length===3,"Develop should undo in one step");
+      tap("page:mix");tap("master");tap("master:mode:soft");
+      assert(!ui.querySelector('dialog [data-key="threshold"]'),"Legacy mode exposed a limiter threshold");
+      tap("close");tap("undo");
       tap("page:tracks");
       tap("edit:t2");tap("slice:bounce");tap("cut:mode:8");tap("cut:build");
       assert(ui.querySelectorAll(".slicePad").length===8, "Missing resampled pad bank");

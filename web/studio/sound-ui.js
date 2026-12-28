@@ -73,8 +73,9 @@ function soundPanel(){
   if(id==='sample')return samplerSound(t,knob);
   body=patchPicker(t);
   if(xy){
-    const section=!bank&&soundPage==='env'?'pad':soundPage;
-    body+='<div class="row soundPages">'+buttons.slice(0,bank?3:2).map(([k,s])=>
+    const tabs=buttons.filter(([k])=>k==='pad'||(k==='env'?bank:id!=='acid'));
+    const section=tabs.some(([k])=>k===soundPage)?soundPage:'pad';
+    body+='<div class="row soundPages">'+tabs.map(([k,s])=>
       btn('soundPage:'+k,s,section===k?'on':'','','aria-pressed="'+(section===k)+'"')).join('')+'</div>';
     if(section==='pad'){
       const [x,y]=xy.map(at),locked=xy.filter(k=>current().lanes?.['synth.'+k]?.on);
@@ -83,7 +84,8 @@ function soundPanel(){
         role="group" aria-label="Площадка XY. Ниже два ползунка для точной настройки.">
         <span class="axisY">↑ ${esc(y.label)}</span><span class="axisX">${esc(x.label)} →</span>
         <i></i></div><small class="padHint">${esc(hint)}</small>${knob(x)+knob(y)}`;
-      if(id==='acid')body+=knob(at('sweep'))+'<small>В риффе включай акцент и слайд на отдельных шагах. Связанные ноты звучат без новой атаки.</small>';
+      if(id==='acid')body+=['sweep','fall','accent','glide','shape','drive'].map(k=>knob(at(k))).join('')+
+        '<small>Для старта выбери Silver. На шагах риффа чередуй акценты и слайды. Связанные ноты звучат без новой атаки.</small>';
       if(id==='steel')body+=knob(at('auto'))+'<small>Короткие ноты глушатся сильнее. В эффектах попробуй «Усилитель».</small>';
       if(id==='prism')body+=knob(at('table'));
       if(id==='fm4')body+=knob(at('algo'));

@@ -573,3 +573,32 @@ dialog.duet section{gap:11px;padding:13px 16px 0;grid-template-columns:minmax(0,
  .duetVariants button{font-size:.82rem}
  .pinStep{font-size:.69rem}
 }
+
+/* Output strip and controls share the transport in Mixer and Live. */
+.masterBtn{width:100%;display:grid;grid-template-columns:auto auto minmax(28px,1fr) 60px auto;gap:9px;
+ margin:10px 0 4px;padding:0 10px;background:#1d2a32;border:1px solid #35504d}
+.masterBtn b{color:var(--mint)}
+.masterBtn small{font-weight:500}
+.outScale{height:7px;border-radius:6px;overflow:hidden;background:#394552}
+.outScale i{display:block;height:100%;background:var(--mint);width:0;transition:width 60ms linear}
+.outScale i.hot{background:#ffae79}
+.masterMeter{display:grid;gap:10px;border:1px solid var(--line);padding:14px 11px;border-radius:12px;background:var(--bg)}
+.outLine{display:grid;grid-template-columns:63px 1fr 75px;gap:8px;align-items:center}
+.outLine output,.masterBtn output{font-size:.8rem;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.masterModes{display:flex;gap:5px}
+.masterModes button{flex:1;padding-inline:3px;font-size:.85rem}
+.masterFaders .slider{grid-template-columns:70px 1fr 70px;gap:6px}
+.masterFaders output{font-size:.83rem;white-space:nowrap}
+@media(max-width:380px){
+ .masterBtn{padding:0 6px;gap:5px;font-size:.82rem}
+ .masterBtn small,.masterModes button{font-size:.78rem}
+}
+.bandTabs{gap:4px;background:#0d131d;border-radius:12px;padding:3px}
+.bandTabs button{font-size:.87rem;padding-inline:4px;background:transparent}
+.bandTabs .on{background:#223d38}
+.duetSlots.formSlots button{font-size:.88rem;display:flex}
+.formHold{gap:6px}
+.formHold button{font-size:.84rem;padding:6px;overflow-wrap:anywhere}
+@media(max-width:370px){
+ .duetSlots.formSlots button,.bandTabs button{font-size:.77rem}
+}

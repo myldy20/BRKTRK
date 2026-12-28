@@ -52,7 +52,7 @@ globalThis.Studio = (() => {
   const copy=x=>JSON.parse(JSON.stringify(x));
   const clamp=(x,min,max)=>Math.max(min,Math.min(max,x));
   const range=n=>Array.from({length:n},(_,i)=>i);
-  const project=()=>({format:'BRKTRK-Studio',version:1,name:'Новый проект',bpm:128,swing:0,next:2,
+  const project=()=>({format:'BRKTRK-Studio',version:1,name:'Новый проект',master:StudioFX.master(),bpm:128,swing:0,next:2,
     tracks:[],scenes:[{id:'s1',name:'Сцена 1',bars:1,clips:{}}],assets:{}});
   function patch(t,id,index=-1){
     const preset=spec(id)?.presets[index];
@@ -198,7 +198,7 @@ globalThis.Studio = (() => {
     const int=(x,lo,hi)=>Number.isInteger(x)&&x>=lo&&x<=hi;
     const title=x=>typeof x==='string'&&x.trim().length&&x.length<=32;
     const obj=x=>x&&Object.getPrototypeOf(x)===Object.prototype;
-    if(!obj(d)||d.format!=='BRKTRK-Studio'||d.version!==1||!title(d.name)||!int(d.bpm,50,240)||
+    if(!obj(d)||!StudioFX.validMaster(d.master)||d.format!=='BRKTRK-Studio'||d.version!==1||!title(d.name)||!int(d.bpm,50,240)||
        !int(d.swing,0,45)||!Array.isArray(d.tracks)||!Array.isArray(d.scenes)||!d.scenes.length||
        !int(d.next,2,Number.MAX_SAFE_INTEGER-1)||!obj(d.assets))return false;
     // Original kits predate the acoustic selector. Missing means electro

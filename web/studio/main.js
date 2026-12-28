@@ -242,6 +242,7 @@ function stop(){
   const preparing=!!starting;
   ticket++;playing=false;starting=null;queued=null;step=-1;send({type:'stop'});
   if(preparing)draw();else{dock();paint()}
+  outputPaint();
 }
 async function play(id=sid,first=bar,record=false){
   const local=++ticket;
@@ -289,8 +290,9 @@ function clock(e){
   if(idea?.on&&e.ticket===ticket)return ideaClock(e.step);
   if(duet&&duet.on&&e.ticket===ticket)return duetClock(e.step);
   if(!playing||e.ticket!==ticket)return;
+  if(page==='mix'||page==='live')outputPaint(e.input,e.level,e.cut);
   if(e.tapId===tid&&page==='edit'&&panel==='fx')paintReduction(e.reduction);
-  if(!e.playing){playing=false;queued=null;step=-1;bar=0;if(page==='edit')resetEditor();draw();return}
+  if(!e.playing){playing=false;outputPaint();queued=null;step=-1;bar=0;if(page==='edit')resetEditor();draw();return}
   if(!d.scenes.some(s=>s.id===e.scene))return;
   const newScene=e.scene!==sid,refresh=newScene||queued!==e.queued;
   lastSlice=e.slice;
@@ -365,8 +367,66 @@ function arrange(){
   return `<section class="surface">${sceneStrip()+toolbar()}<div id="lanes"></div>
     ${d.tracks.length?'<p class="hint">Нажми на дорожку, чтобы открыть партию, звук и эффекты.</p>':''}</section>`
 }
+// Output processing belongs to the whole project. The dialog stays open
+// while cueing, stopping or starting the transport.
+const outputMode={limit:'Лимитер',soft:'Мягкий',off:'Прямой'};
+const outputSettings=()=>d.master||FX.master('soft');
+const peakDB=v=>v>1e-4?(v>1?'+':'')+(20*Math.log10(v)).toFixed(1)+' дБ':'−∞';
+function outputButton(){
+  return btn('master','<b>Мастер</b><small>'+outputMode[outputSettings().mode]+'</small>'+
+    '<span class="outScale"><i id="mainPeak"></i></span><output id="mainDb">−∞</output>'+ico('right',16),
+    'masterBtn','Мастер · '+outputMode[outputSettings().mode]);
+}
+function outputPopup(){
+  const m=outputSettings(),active=m.mode==='limit';
+  const levels=['Вход','Выход',...(active?['Сжатие']:[])].map((name,i)=>
+    '<div class="outLine"><small>'+name+'</small><span class="outScale"><i id="outBar'+i+'"></i></span>'+
+    '<output id="outDb'+i+'">'+(i===2?'0 дБ':'−∞')+'</output></div>').join('');
+  const fields=Object.entries(FX.masterFields).map(([key,[name,low,high,step,fmt]])=>
+    active||key==='gain'?slider(key,m[key],low,high,name,'master',step,fmt(m[key])):'').join('');
+  const hint=active?'Опускай порог, чтобы сделать тихие звуки громче. Следи за сжатием. Потолок ограничивает пики отсчётов, возврат задаёт время восстановления.':
+    m.mode==='off'?'Выход без обработки. Если вход превышает 0 дБ, пики обрезаются. Убавь вход.':
+    'Плавное насыщение прежних версий Studio. Вход 0 дБ сохраняет исходные настройки выхода.';
+  popup('Мастер · весь проект','<div class="masterModes">'+Object.entries(outputMode).map(([k,v])=>
+    btn('master:mode:'+k,v,m.mode===k?'on':'soft','','aria-pressed="'+(m.mode===k)+'"')).join('')+'</div>'+
+    '<div class="masterMeter">'+levels+'</div><div class="masterFaders">'+fields+'</div>'+
+    '<small>'+hint+' Настройки действуют и на запись WAV.</small>'+
+    pair(btn('master:play','Слушать','primary','','id="masterPlay"'),btn('master:reset','Сбросить','soft')));
+  outputPaint();
+}
+function outputPaint(input=0,level=0,cut=0){
+  const progress=(el,v)=>{if(el)el.style.width=clamp(100+50*Math.log10(Math.max(.01,v)),0,100)+'%'};
+  const meter=$('#mainPeak');
+  if(meter){
+    progress(meter,level);
+    $('#mainDb').textContent=peakDB(level);
+    meter.classList.toggle('hot',level>=.99999);
+  }
+  if(!modal.open||!$('#masterPlay'))return;
+  const playText=playing||starting?'Стоп':'Слушать';
+  if($('#masterPlay').textContent!==playText)$('#masterPlay').textContent=playText;
+  for(const [i,v] of [input,level,cut].entries()){
+    const el=$('#outBar'+i);
+    if(!el)continue;
+    const db=-20*Math.log10(Math.max(1e-5,1-Math.min(1,v)));
+    if(i===2)el.style.width=Math.min(100,db*100/18)+'%';
+    else progress(el,v);
+    el.classList.toggle('hot',i===2||v>=.99999);
+    $('#outDb'+i).textContent=i===2?(db>.05?'−'+db.toFixed(1)+' дБ':'0 дБ'):peakDB(v);
+  }
+}
+async function outputAction(id,key){
+  if(id==='play'){
+    if(playing||starting)stop();else await play(sid,0);
+    outputPaint();return;
+  }
+  if(id==='mode'&&key!==outputSettings().mode)change(()=>{d.master={...outputSettings(),mode:key}});
+  if(id==='reset')change(()=>{d.master=FX.master(outputSettings().mode)});
+  outputPopup();
+}
+
 function mixView(){
-  return `<section class="surface"><div class="row"><h2>Микшер</h2>${btn('clearSolo','Сбросить соло','soft')}</div>${toolbar()}<div id="lanes"></div></section>`
+  return `<section class="surface"><div class="row"><h2>Микшер</h2>${btn('clearSolo','Сбросить соло','soft')}</div>${outputButton()+toolbar()}<div id="lanes"></div></section>`
 }
 function mixerRow(t){
   const c=Studio.read(scene(),t.id);
@@ -391,7 +451,7 @@ function sceneView(live){
     <div class="row recBar">
       ${btn('record',starting?.record?'Подготовка…':recording?'■ <span id="timer">'+timecode(elapsed)+'</span>':'● Запись WAV',recording?'danger':'soft')}
       ${take?btn('wav','WAV ↓','on'):''}${btn('liveMix','Дорожки','soft')}
-    </div>${livePads()}`:btn('start',ico('play')+'Играть с начала','full')}
+    </div>${outputButton()+livePads()}`:pair(btn('start',ico('play')+'С начала','soft'),btn('form:open','Развить рифф','on'))}
     <div class="${live?'pads':'order'}">
     ${d.scenes.map((s,j)=>{
       const card=`<span><b>${esc(s.name)}</b><small>${pad(j+1)} · ${s.bars} т.${s.id===queued?' · ждёт':i===j&&playing?' · играет':''}</small></span>`;
@@ -545,6 +605,8 @@ function navigate(value){
   }
 }
 function action(cmd,id,arg,el,e){
+  if(cmd==='form')return formAction(id,arg);
+  if(cmd==='master')return outputAction(id,arg);
   if(cmd==='pin')return pinAction(id,arg);
   if(cmd==='riff')return riffAction(id,arg);
   if(cmd==='idea')return ideaAction(id);
