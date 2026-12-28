@@ -33,7 +33,7 @@ function formView(){
   const barList=Develop.bars(s,byId(f.source)).flatMap((row,i)=>row.length?[[i,'Такт '+(i+1)]]:[]);
   const hold=f.members.map(id=>btn('form:hold:'+id,(f.hold.has(id)?ico('pin',15):'')+esc(byId(id).name),
     f.hold.has(id)?'on':'soft','','aria-pressed="'+f.hold.has(id)+'"')).join('');
-  popup('Группа · '+s.name,
+  popup('Варианты · '+s.name,
     bandTabs()+'<div class="duetSlots formSlots">'+slots.join('')+'</div>'+
     '<div class="duetChoices">'+opts('source','Мотив из партии',Develop.guides(d,s).map(t=>[t.id,t.name]))+
     opts('bar','Начало',barList)+'</div>'+
@@ -47,8 +47,8 @@ function formView(){
     '<small>Выбери партии, которые сохранят все ноты. Сэмплы и выключенные партии всегда остаются на месте.</small>'+
     '<div class="pair formHold">'+hold+'</div></details>'+
     '<div class="duetApply">'+(before?btn('duo:after','Вернуться к варианту','primary'):
-      btn('duo:apply','В копию','soft','Добавить одну сцену',disabled?'disabled':'')+
-      btn('duo:stage','Все три в лайв','primary','Добавить три новые сцены и открыть лайв',disabled?'disabled':''))+'</div>');
+      btn('duo:apply','В копию сцены','primary','Добавить одну сцену',disabled?'disabled':'')+
+      btn('duo:stage','Все три в лайв','soft','Добавить три новые сцены и открыть лайв',disabled?'disabled':''))+'</div>');
   modal.classList.add('duet');modal.scrollTop=scroll;duetPlot();
 }
 function formAction(k,value){

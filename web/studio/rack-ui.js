@@ -137,7 +137,7 @@ function fxPanel(cmd,id,arg){
     case 'fxRecipe':
       popup(FX.recipes[+id][0],btn('fxInstall:'+id+':append','Добавить в конец','primary')+
         btn('fxInstall:'+id+':replace','Заменить цепочку','danger')+
-        '<p class="hint">При замене удалятся эффекты этой дорожки и их автоматизация во всех сценах. Действие можно отменить.</p>');break;
+        '<p class="hint">При замене удалятся эффекты этой дорожки и их автоматизация во всех сценах. Действие можно отменить.</p>','fxPresets');break;
     case 'fxInstall':
       modal.close();change(()=>{
         if(arg==='replace')FX.remove(d,t,new Set(list.map(u=>u.id)));

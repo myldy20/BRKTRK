@@ -106,7 +106,7 @@ function riffPanel(){
   return '<div id="riffEditor">'+
     '<div class="row rTop">'+ib('riff:prev','left','Предыдущий такт')+
     btn('bars',(bar+1)+' / '+barMaxSafe(),'bare','Выбрать такт')+ib('riff:next','right','Следующий такт')+
-    btn('riff:notes','Ноты','soft')+btn('ideas','Идеи','primary grow')+btn('duo','Группа','on')+'</div>'+
+    btn('riff:notes','Ноты','soft')+btn('ideas','Идеи','primary grow')+btn('duo','Бас и ударные','on')+'</div>'+
     (z===1?pair(...[0,1].map(i=>btn('riff:half:'+i,i?'Доли 3–4':'Доли 1–2',offset%32===16*i?'on':'soft'))):'')+
     '<div class="riffGrid">'+cells+'</div>'+
     (state.range?'<div class="row rActions"><small>'+(state.anchor===null?'Нажми первый шаг':'Нажми последний шаг')+'</small>'+btn('riff:range','Отмена','soft')+'</div>':
@@ -161,7 +161,7 @@ function riffPractice(){
 function riffEdit(){
   const g=riffGroup(),n=g[0];if(!n)return;
   const control=(key,label,v,min,max)=>'<label class="slider"><span>'+label+'</span><input type="range" aria-label="'+label+'" data-rparam="'+key+'" min="'+min+'" max="'+max+'" value="'+v+'"><output>'+v+'</output></label>';
-  popup('Шаг '+(n[0]%32/2+1)+' · '+g.map(a=>pitch(a[1])).join(' '),
+  popup('Шаг '+stepNumber(n[0])+' · '+gridUnit()+' · '+g.map(a=>pitch(a[1])).join(' '),
     control('pitch','Полутоны',0,Math.max(-24,-g[0][1]),Math.min(24,127-g.at(-1)[1]))+
     control('time','Сдвиг',0,Math.max(...g.map(n=>-30-(n[6]||0))),Math.min(...g.map(n=>59-(n[6]||0))))+
     control('gate','Длина, тики',Riff.gate(n),1,Math.max(960,Riff.gate(n)))+

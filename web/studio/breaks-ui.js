@@ -8,14 +8,14 @@ const BreakBrowser=(()=>{
     const v=view;
     if(!v.groups){
       popup('Банк брейков',v.error?'<p role="alert">'+esc(v.error)+'</p>'+btn('breaks:retry','Повторить'):
-        '<p role="status">Открываю каталог…</p>');
+        '<p role="status">Открываю каталог…</p>',v.back);
       return;
     }
     const pos=modal.scrollTop,focus=document.activeElement?.dataset.do;
     const mark=(key,name,active)=>btn('breaks:'+key,name,active?'on':'soft','','aria-pressed="'+active+'"');
     const item=v.item,ready=item&&v.cache.has(item)&&!v.job;
     const modeBar=d.tracks.length?'<div class="pair bankModes">'+
-      mark('solo','Соло · оригинал',v.original)+mark('scene','В сцене · '+d.bpm,!v.original)+'</div>':
+      mark('solo','Только брейк',v.original)+mark('scene','Со сценой · '+d.bpm+' BPM',!v.original)+'</div>':
       '<small>Пустой проект примет темп выбранного брейка.</small>';
     const rows=v.groups.map(({A,B},i)=>{
       const selected=item===A||item===B;
@@ -28,13 +28,13 @@ const BreakBrowser=(()=>{
         '<small>'+bank.genres[A.genre]+' · '+A.bpm+' BPM</small></div>'+pick(A)+pick(B)+
         (selected?'<i id="bankProgress"></i>':'')+'</div>';
     }).join('');
-    const status=v.error||(v.job?'Загрузка…':item?item.title+' '+item.variation+' · Пэды 1–'+item.slices:
-      'Нажми A или B для прослушки');
+    const status=v.error||(v.job?'Загрузка…':item?item.title+' '+item.variation+' · '+(d.tracks.length?d.bpm:item.bpm)+' BPM после добавления':
+      'Прослушай A или B. Повторное нажатие остановит звук.');
     const name=item?'Добавить '+item.variation:'Добавить';
     popup('Банк брейков',modeBar+'<div class="bankRows">'+rows+'</div>'+
       '<div class="bankActions"><small role="status">'+esc(status)+'</small><div class="pair">'+
       btn('breaks:add',ico('plus',17)+name,'primary','Добавить выбранный брейк в сцену',ready?'':'disabled')+
-      btn('breaks:pair','A → B · 2 сцены','','A в эту сцену, B в её копию',ready?'':'disabled')+'</div></div>');
+      btn('breaks:pair','A → B · 2 сцены','','A в эту сцену, B в её копию',ready?'':'disabled')+'</div></div>',v.back);
     modal.querySelector('[data-do="'+focus+'"]')?.focus({preventScroll:true});
     modal.scrollTop=pos;
   }
@@ -125,11 +125,13 @@ const BreakBrowser=(()=>{
   function action(id,arg){
     if(id==='open'){
       if(recording||starting?.record)return popup('Идёт запись','<p>Останови запись перед прослушкой брейков.</p>');
-      view={resume:playing,at:playing?Math.max(0,step>>5):bar,cache:new Map(),original:true};
+      view={resume:playing,at:playing?Math.max(0,step>>5):bar,cache:new Map(),original:true,
+        back:modal.open?'breaks:back':''};
       stop();modal.classList.add('bankModal');return load();
     }
     const v=view;
     if(!v)return;
+    if(id==='back'){finish();return chooseEngine(false)}
     if(id==='retry')return load();
     if(id==='A'||id==='B'){
       v.row=v.groups[arg];
