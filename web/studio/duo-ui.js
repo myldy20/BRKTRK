@@ -38,13 +38,13 @@ function duetView(){
   const disabled=[o.kit,o.bass].some(id=>duet.draft.scene.clips[id]?.silent||byId(id)?.mute);
   const name=id=>esc(byId(o[id])?.name||(id==='bass'?'+ Бас 808':'+ Ударные'));
   const parts=affected.map(name).join(' + ');
-  const locked=o.keep?' · Сохранить '+name(o.keep):'';
+  const locked=o.keep?' · Оставим '+name(o.keep):'';
   const slots=duet.slots.map((p,i)=>btn('duo:slot:'+i,'<b>'+letter(i)+'</b>'+Band.label(p),
     i===o.slot&&!before?'current':'','','style="--slot:'+['#71edbc','#ffbd7a','#aea0ff'][i]+'" aria-pressed="'+(i===o.slot&&!before)+'"'));
   const controls='<div class="duetChoices">'+duetMenu('keep','Сочинить',modes)+
     duetMenu('style','Грув '+letter(o.slot),[['break','Брейк'],['half','Полтемпа'],['drive','Драйв']])+'</div>'+
     '<div class="duetRanges">'+control('dialogue','Вместе','Диалог')+control('density','Реже','Плотнее')+'</div>';
-  popup('Группа · бас и ударные',(duet.form?bandTabs():'')+
+  popup((duet.form?'Варианты':'Бас и ударные')+' · '+s.name,(duet.form?bandTabs():'')+
     '<div class="duetSlots">'+slots.join('')+'</div>'+
     '<div class="duetPanel" '+(duet.pinOpen?'hidden':'')+'><div id="duetPlot"></div><div id="duetLegend" class="row"></div></div>'+
     '<div class="duetPlayer row">'+btn('duo:listen',ico(on?'stop':'play'),'duetPlay primary',on?'Стоп':'Слушать')+
@@ -53,11 +53,11 @@ function duetView(){
     '<b>'+letter(o.slot)+' · '+o.variant+'</b>'+btn('duo:next','Ещё '+ico('right',16),'soft','Следующий вариант')+
     pinToggle(duet)+'</div>'+
     (duet.pinOpen?pinGrid(duet):'')+
-    '<small class="duetReport">Меняем · '+parts+locked+(disabled?'. В микшере или сцене есть выключенная партия.':'')+'</small>'+
+    '<small class="duetReport">Изменить · '+parts+locked+(disabled?'. В микшере или сцене есть выключенная партия.':'')+'</small>'+
     duetSetup(controls)+
     '<div class="duetApply">'+(before?btn('duo:after','Вернуться к варианту','primary'):
-      btn('duo:apply',duet.duplicate?'В копию':'В эту сцену','soft')+
-      btn('duo:stage','A B C в лайв','primary','Добавить три новые сцены и открыть лайв'))+'</div>');
+      btn('duo:apply',duet.duplicate?'В копию сцены':'В эту сцену','primary')+
+      btn('duo:stage','Все три в лайв','soft','Добавить три новые сцены и открыть лайв'))+'</div>');
   modal.classList.add('duet');
   modal.scrollTop=scroll;
   duetPlot();

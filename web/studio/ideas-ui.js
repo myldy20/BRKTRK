@@ -78,7 +78,7 @@ function ideaView(){
     ideaMenu('key','Тоника',[[-1,'Авто'],...noteNames]);
   const canApply=r&&!m.before;
   const roleSelect=Ideas.roles(t,scene()).map(k=>[k,Ideas.names[k]]);
-  const copyLabel=has?'В копию':'';
+  const copyLabel=has?'В копию сцены':'';
   popup('Идеи · '+t.name,
     '<div class="ideaOptions">'+ideaMenu('role','Партия',roleSelect)+ideaMenu('scope','Фрагмент',scope)+'</div>'+
     '<div id="ideaPlot" '+(m.pinOpen?'hidden':'')+'></div>'+
@@ -97,7 +97,7 @@ function ideaView(){
     '<div class="ideaOptions">'+options+'</div>'+
     (['kit','bass'].includes(o.role)?ideaMenu('style','Грув',[['break','Брейк'],['drive','Драйв'],['half','Полтемпа']]):'')+
     ctrl('density','Плотность')+(!['pad','arp','chop','hits'].includes(o.role)?ctrl('movement',['bass','kit'].includes(o.role)?'Диалог':'Движение'):'')+'</details>'+
-    pair(btn('idea:duo','Группа','soft'),btn('idea:other','Другие приёмы','soft')));
+    pair(btn('idea:duo','Бас и ударные','soft'),btn('idea:other','Другие приёмы','soft')));
   modal.classList.add('ideaModal');modal.scrollTop=pos;
   ideaPlot();
 }

@@ -173,7 +173,9 @@ form{display:grid;gap:14px}
 }
 @media(max-width:380px){
  :root{--left:89px}
- .tempo small,.mark{display:none}
+ .mark{display:none}
+ .tempo{flex-direction:column;gap:1px;line-height:1.05;min-width:44px}
+ .tempo small{font-size:.63rem}
  .brand strong{font-size:.94rem}
  .strip .bare.grow{font-size:.95rem}
  .nav{font-size:.68rem}
@@ -460,12 +462,9 @@ dialog.duet section{gap:11px;padding:13px 16px 0;grid-template-columns:minmax(0,
 .duetApply{position:sticky;bottom:0;padding:5px 0 12px;background:var(--card)}
 .duetApply button{width:100%;min-height:47px}
 @media(max-width:430px){
- .tools:has(.duoLaunch) .count{display:none}
- .tools:has(.duoLaunch) .primary,.duoLaunch{padding-inline:9px}
  .duet .duetChoices select{font-size:.82rem}
 }
 @media(max-width:370px){
- .tools:has(.duoLaunch) button{font-size:.8rem;gap:4px;padding-inline:6px}
  dialog.duet section{padding-inline:11px}
  #duetLegend small{font-size:.75rem}
 }
@@ -517,6 +516,8 @@ dialog.duet section{gap:11px;padding:13px 16px 0;grid-template-columns:minmax(0,
 .riffKey.armed small{color:#0f1920}
 .rBottom button{flex:1;min-width:0;padding:0 4px;font-size:.8rem}
 @media(max-width:410px){
+ .rBottom{display:grid;grid-template-columns:.78fr 1.02fr 1.32fr .88fr;gap:4px}
+ .rBottom button{padding:0 2px;gap:4px;min-height:44px}
  .riffKey{gap:1px 3px;padding:5px 4px;min-height:54px}
  .riffKey span{font-size:.71rem}
  .riffGrid,.riffBank{gap:4px}
@@ -626,4 +627,59 @@ dialog.duet section{gap:11px;padding:13px 16px 0;grid-template-columns:minmax(0,
 .formHold button{font-size:.84rem;padding:6px;overflow-wrap:anywhere}
 @media(max-width:370px){
  .duetSlots.formSlots button,.bandTabs button{font-size:.77rem}
+}
+
+/* Keep transport, file actions and navigation visible while editing. */
+.projectMenu{position:relative}
+#storageWarning{position:absolute;right:1px;top:2px;border-radius:50%;width:17px;line-height:17px;
+ font-size:.8rem;background:#ff9b92;color:#29161e}
+#storageStatus:not(.danger){color:var(--mint)}
+.projectLinks{display:flex;justify-content:space-between;flex-wrap:wrap;gap:4px 12px;font-size:.82rem}
+.heading h2{flex:1;min-width:0}
+.heading:has(.back){padding-left:6px;gap:3px}
+#dialogNotice{display:none}
+#dialogNotice.show{display:block;position:sticky;top:0;z-index:5;padding:12px 16px;
+ background:#ffe5c0;color:#422716;font-size:.91rem}
+.trackSwitch span,.mixerRow .bare.grow{min-width:0}
+.trackSwitch small,.mixerRow .bare.grow{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.trackSwitch b,.trackSwitch small{max-width:100%}
+.trackSwitch small{margin-top:2px;letter-spacing:0}
+.tools [data-do=filter]{margin-left:auto}
+.tools button,.barhead button,.strip button,.mixerRow button,.rTop button{min-height:44px}
+.strip [data-do=loop]{font-size:.85rem;padding-inline:10px}
+.order{margin-top:10px}
+.recBar button{padding-inline:9px}
+.mixerRow button.soft{color:var(--ink)}
+.mixerRow button.on{color:var(--mint)}
+.trackSwitch span{overflow:hidden}
+@media(hover:hover){
+ button:enabled:hover{filter:brightness(1.15)}
+ .lane:has(.laneOpen:hover),.mixerRow:hover{background:#25303f}
+}
+@media(max-width:550px){
+ .brand small{overflow:hidden;white-space:nowrap}
+ .tools:has(.duoLaunch) .pickTracks{background:none;padding:0;min-width:40px}
+ .tools:has(.duoLaunch) .pickTracks span{display:none}
+ .tools:has(.duoLaunch) button{font-size:.84rem;gap:4px;padding-inline:6px}
+ .tools:has(.duoLaunch) .duoLaunch,.rTop [data-do=duo]{white-space:normal;text-wrap:balance;overflow-wrap:normal}
+ .tools:has(.duoLaunch) .primary{white-space:nowrap;flex-shrink:0}
+ .barhead button,.strip button,.recBar button{font-size:.82rem;padding-inline:7px}
+ .bankOpen{padding:0 5px;font-size:.85rem}
+ .mixerRow .row,.recBar{gap:4px}
+ .rTop [data-do=duo]{flex:1.6;min-width:66px}
+ .rTop [data-do=ideas]{min-width:45px}
+ .rTop .bare{font-size:.85rem}
+ .rTop button{padding-inline:3px}
+ .rTop .ico{flex-shrink:1}
+}
+@media(max-width:380px){
+ .tools:has(.duoLaunch) button,.strip button,.barhead button,.recBar button{font-size:.78rem;padding-inline:4px;gap:3px}
+ .tools:has(.duoLaunch) .pickTracks{min-width:37px}
+ .tools:has(.duoLaunch){gap:2px}
+ .strip [data-do=loop]{font-size:.76rem;padding-inline:5px}
+ .tools .primary svg{width:14px}
+ .rTop .bare{white-space:normal;font-size:.8rem}
+ .rTop [data-do=duo]{min-width:64px}
+ .duetApply button,.ideaCommit button{font-size:.82rem}
+ .recBar button{flex:1}
 }

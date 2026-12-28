@@ -6,7 +6,7 @@ BRKTRK has two browser workspaces. [**Studio**](https://myldy20.github.io/BRKTRK
 
 [Open Studio](https://myldy20.github.io/BRKTRK/studio.html) · [Инструкция на русском](docs/STUDIO_RU.md)
 
-Choose **+ Дорожка → Банк брейков** to audition [16 breaks cut from live drum performances](web/breaks/README.md) in the current scene or at their original tempos. Add one variation or put A and B in consecutive scenes. The sampler stores its slice markers, notes and audio in the project.
+Choose **Брейки** in Tracks or **+ Дорожка → Банк брейков** to audition [16 breaks cut from live drum performances](web/breaks/README.md) in the current scene or at their original tempos. Add one variation or put A and B in consecutive scenes. The sampler stores its slice markers, notes and audio in the project.
 
 Start with the small demo or create a blank project. Add instruments as needed, select and copy groups across scenes, or tap a part to edit notes, synthesis and effects. Studio includes six performance synths, FM-4, Prism, Steel and 303 with 85 factory patches in total, plus two-operator FM, electronic and acoustic drum models and a sample instrument. Track count has no fixed slot limit. The renderer has a 64-voice budget and device resources determine real-world capacity.
 
@@ -14,7 +14,7 @@ Tap a pitched part to write riffs. Each pad can capture a complete strum with in
 
 Open **Идеи** to audition instrument-specific phrases against the current scene. Keep the rhythm, pitches or first two beats and generate a different response. The monophonic 303 uses overlapping gates for slides and velocity for accents. Try Silver, Square Bite and Warehouse with the XY pad. A coupled ladder filter, residual accent charge and pitch glide give previous 303 parts a different sound.
 
-Open **Группа** in Tracks or the riff editor to compare three local bass and drum arrangements. Keep a player, pin selected attacks or rests, and regenerate just one take. **A B C в лайв** adds all three as editable scenes after the original. Undo removes them together. The same pin grid works in **Идеи** on individual tracks.
+Open **Бас и ударные** in Tracks or the riff editor to compare three local bass and drum arrangements. Keep a player, pin selected attacks or rests, and regenerate just one take. **Все три в лайв** adds all three as editable scenes after the original. Undo removes them together. The same pin grid works in **Идеи** on individual tracks.
 
 Open **Сцены → Развить рифф** to develop a motif into a chorus, bridge or breakdown. Compare the result against the source, protect any parts you want to keep and send individual copies or all three to Live.
 

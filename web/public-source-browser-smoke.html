@@ -478,7 +478,54 @@
         button.click();
       };
       // The smoke runner uses a disposable Chrome profile.
+      const keyInStudio = (el,key,code,mods={}) => {
+        el.focus();
+        el.dispatchEvent(new studio.contentWindow.KeyboardEvent('keydown',
+          {key,code,bubbles:true,cancelable:true,...mods}));
+      };
+      const visible = sel => ui.querySelector(sel)?.getBoundingClientRect().height>0;
+      const fits = sel => {
+        const nodes=ui.querySelectorAll(sel);
+        assert(nodes.length>0,"Missing layout group "+sel);
+        for(const el of nodes)if(el.clientWidth)assert(el.scrollWidth<=el.clientWidth+1,
+          "Overflow "+sel+" at "+width+" · "+el.textContent.slice(0,38));
+      };
+      tap("page:mix");tap("filter");
+      const find=ui.querySelector('#filter');
+      find.value="808";
+      find.dispatchEvent(new studio.contentWindow.Event("input",{bubbles:true}));
+      tap("fx:t3");
+      ui.querySelector(".editor .top button").click();
+      assert(ui.querySelectorAll(".mixerRow").length===1&&ui.querySelector('#filter').value==='808',
+        "Back from effects must return to the filtered mixer");
+      tap("fx:t3");tap("fxPresets");tap("fxRecipe:0");tap("fxPresets");
+      assert(visible('dialog [data-do="fxRecipe:0"]'),"Cannot go back to effect presets");
+      tap("close");
+      keyInStudio(ui.querySelector('[data-do="tab:fx"]'),"Escape","Escape");
+      assert(visible('.mixerRow'),"Escape ignored a focused editor button");
+      tap("page:tracks");
+      fits('.tools, .tools button, .strip, .strip button');
+      tap("edit:t2");tap("grid");tap("part:1");tap("cell:8:38");tap("note");
+      assert(ui.querySelector('#title').textContent.includes("шаг 9"),"Note number must match the 1/32 grid");
+      tap("close");tap("clip");
+      assert(ui.querySelector('#cycle input').value==="32","Cycle length must use the visible grid");
+      ui.querySelector('#cycle').requestSubmit();
+      tap("grid");tap("clip");
+      assert(ui.querySelector('#cycle input').value==="16","Changing grid changed playback length");
+      tap("close");tap("undo");tap("page:tracks");
+      tap("mute:t2");
+      keyInStudio(ui.querySelector('[data-do="mute:t2"]'),"я","KeyZ",{ctrlKey:true});
+      assert(!ui.querySelector('[data-track="t2"]').classList.contains("off"),"Undo from a focused button failed");
+      assert(visible('#head [data-do="redo"]:enabled'),"Redo not available after undo");
+      tap("redo");tap("undo");
+      tap("project");tap("rename:project");tap("project");tap("blank");tap("project");
+      assert(visible('dialog [data-do="save"]'),"Project actions lost their return path");
+      assert(visible('#storageStatus'),"No storage status");
+      fits('dialog section, dialog section button');
+      tap("close");
       tap("duo");tap("duo:next");tap("duo:prev");
+      assert(visible('.duetApply .primary[data-do="duo:apply"]'),"Single take must be the primary action");
+      fits('.duetApply button, .duetVariants, .duetPlayer');
       const preserve = ui.querySelector('[data-duet="keep"]');
       preserve.value="bass";
       preserve.dispatchEvent(new studio.contentWindow.Event("change",{bubbles:true}));
@@ -545,7 +592,9 @@
         tap("select");tap("all");tap("batch");tap("many:dup");tap("select");
       }
       assert(ui.querySelectorAll(".lane").length===16, "Studio track count after batch copies");
-      tap("page:live");tap("record");
+      tap("project");tap("page:live");
+      assert(visible('[data-do="record"]')&&!ui.querySelector('dialog[open]'),"WAV shortcut did not open Live");
+      tap("record");
       // Two gestures before the audio context resumes must not cancel capture.
       const nextPad=ui.querySelectorAll(".pad")[1].dataset.do;
       tap(nextPad);
@@ -555,6 +604,15 @@
       tap("play");
       for(let i=0;i<100 && !ui.querySelector('[data-do="wav"]');i++) await wait(40);
       assert(ui.querySelector('[data-do="wav"]'),"Studio did not finish live capture");
+      tap("record");
+      assert(visible('dialog [data-do="wav"]'),"Cannot download the previous take before a retake");
+      tap("close");
+      tap("page:scenes");tap("playScene:s1");
+      for(let i=0;i<100&&!ui.querySelector('.scene.here small')?.textContent.includes("играет");i++)await wait(30);
+      assert(ui.querySelector('.scene.here small')?.textContent.includes("играет"),"No playing scene");
+      tap("play");
+      assert(!ui.querySelector('.order').textContent.includes("играет"),"Scene marked playing after stop");
+      tap("page:tracks");tap("jump");tap("go:"+nextPad.split(":")[1]);
       tap("page:tracks");tap("edit:t2");tap("tab:sound");
       const kitMenu=ui.querySelector('[data-menu="p.shell"]');
       assert(kitMenu?.value==="0","Existing kit must start electronic");
@@ -563,6 +621,7 @@
       assert(ui.querySelector('[data-menu="p.shell"]').value==="1","Acoustic selection lost");
       tap("page:tracks");tap("add");tap("create:steel:0");tap("riff:pad:0");tap("riff:step:0");
       assert(ui.querySelector(".riffCell.filled"),"Riff editor did not stamp a chord");
+      fits('.rTop, .rTop button, .rBottom, .rBottom button');
       tap("tab:sound");
       assert(ui.querySelector('#soundPad')&&ui.querySelector('[data-key="p.auto"]'),"Steel mute controls missing");
       tap("tab:fx");tap("fxAdd");tap("fxCreate:amp");
@@ -573,9 +632,12 @@
       assert(ui.querySelector('.riffCell.filled')&&ui.querySelector('[data-do="riff:slide"]'),"303 phrase missing from editor");
       tap("page:tracks");
       const laneCount = ui.querySelectorAll(".lane").length;
-      tap("add");tap("breaks:open");
+      tap("add");tap("breaks:open");tap("breaks:back");
+      assert(visible('dialog [data-do="create:sample:0"]'),"Bank cannot return to instruments");
+      tap("close");tap("page:tracks");tap("breaks:open");
       for(let i=0;i<150 && !ui.querySelector(".bankRow");i++) await wait(40);
       assert(ui.querySelectorAll(".bankRow").length>=8,"Break catalogue not available");
+      assert(!ui.querySelector("dialog .back"),"Direct break shortcut should not open an extra layer");
       assert(ui.querySelector("dialog").scrollWidth<=ui.querySelector("dialog").clientWidth,"Break browser overflows");
       tap("breaks:A:0");tap("breaks:B:0");
       for(let i=0;i<150 && !ui.querySelector("#bankProgress")?.style.transform;i++) await wait(40);
@@ -584,6 +646,7 @@
       tap("breaks:pair");
       for(let i=0;i<150 && ui.querySelector("dialog[open]");i++) await wait(40);
       assert(ui.querySelectorAll(".slicePad").length===8,"Imported break missing pads");
+      fits('.barhead, .barhead button, .slicePart .pair button');
       // Check the actual autosave, including the paths that used to produce
       // an unreadable sliced clip or reuse the previous track's pad index.
       const studioApp=studio.contentWindow;

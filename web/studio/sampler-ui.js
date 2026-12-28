@@ -280,7 +280,7 @@ function slicePart(){
   }).join('');
   return `<div class="slicePart">
     <div class="row barhead">${btn('bars','Такт '+(bar+1)+' / '+barMaxSafe(),'soft')+
-      btn('pad:zoom','1/'+(32/zoom),'soft')+btn('clip',length()/2+' ш.','soft','Длина партии и свинг')+
+      btn('pad:zoom',gridUnit(),'soft','Сетка '+gridUnit()+' · переключить')+cycleButton()+
       btn('slice:open','Метки','soft')}</div>
     ${zoom===1?'<div class="pages">'+[0,1].map(i=>btn('pad:half:'+i,i?'Доли 3–4':'Доли 1–2',from%32===16*i?'on':'soft','',''+(bar*32+i*16>=length()?'disabled':''))).join('')+'</div>':''}
     <div class="sliceSteps">${buttons}</div>
