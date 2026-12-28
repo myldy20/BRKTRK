@@ -41,11 +41,40 @@ globalThis.StudioRiff=(()=>{
     }
     return [...found.values()];
   }
+  const intervals={note:[0],power:[0,7,12],min:[0,3,7],maj:[0,4,7],oct:[0,12],fifth:[0,7]};
+  const width=kind=>intervals[kind].at(-1);
   function keyboard(t,base=t.base,kind='note'){
-    const intervals={note:[0],power:[0,7,12],min:[0,3,7],maj:[0,4,7],oct:[0,12],fifth:[0,7]};
     const root=clamp(base,0,103);
     return [0,2,3,5,7,8,10,12].map(x=>intervals[kind].map((p,j)=>
       [0,root+x+p,2,100,100,1,j*3,105]));
+  }
+  // A short step can end before the next visible cell (swing, a hidden
+  // 32nd, or a truncated cycle). Never turn a new 303 attack into a slide.
+  function room(n,end,next,swing){
+    const edge=next&&next[0]<=end?at(next,swing):at([end],swing);
+    return Math.max(1,Math.floor(edge-at(n,swing))-1);
+  }
+  function stepHit(x,root,kind,size,end,next,swing){
+    if(x<0||x>=end||root<0||root+width(kind)>127)return [];
+    const stop=Math.min(x+size,end);
+    return intervals[kind].map((p,j)=>{
+      const n=[x,root+p,1,100,100,1,j*3];
+      duration(n,Math.min((stop-x)*52.5,room(n,stop,next,swing)));
+      return n;
+    });
+  }
+  // Return a detached edit so the UI can disable impossible extensions
+  // without touching the clip or spending an undo entry.
+  function extend(group,size,end,next,swing){
+    if(!group.length)return null;
+    const x=group[0][0],ticks=Math.max(...group.map(gate));
+    const from=x+Math.ceil(ticks/(60*size))*size,stop=Math.min(end,from+size);
+    if(from>=end||next&&next[0]<stop)return null;
+    const extra=Math.min(size*60,(stop-x)*60-8-ticks,
+      ...group.map(n=>room(n,stop,next,swing)-gate(n)));
+    if(extra<1)return null;
+    const notes=group.map(n=>{const a=n.slice();duration(a,gate(n)+extra);return a});
+    return {notes,stop};
   }
   function place(c,x,hit){
     c.notes=c.notes.filter(n=>n[0]!==x);
@@ -65,5 +94,5 @@ globalThis.StudioRiff=(()=>{
     if(keep.some(n=>n[0]>=start+delta&&n[0]<end+delta))throw Error('Там уже есть ноты');
     c.notes=keep.concat(picked.map(([x,...tail])=>[x+delta,...tail])).sort(order);
   }
-  return {order,limit,group,stamp,exact,attacks,gate,duration,at,slide,link,bank,keyboard,place,shift,move};
+  return {order,limit,group,stamp,exact,attacks,gate,duration,at,slide,link,bank,keyboard,width,stepHit,extend,place,shift,move};
 })();
