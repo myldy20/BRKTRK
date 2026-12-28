@@ -11,15 +11,56 @@ globalThis.StudioDuo=(()=>{
     const end=Math.min(s.bars*32,S.cycle(s,id));
     return S.read(s,id).notes.some(n=>n[4]&&n[0]<end);
   }
+  const drumSource=(s,t)=>t?.engine==='kit'||(t?.engine==='sample'&&!t.mute&&!s.clips[t.id]?.silent&&
+    !!s.clips[t.id]?.slices&&active(s,t.id));
+  const decoded=new WeakMap();
+  const drumPitch={kick:36,snare:38,hat:42,other:47};
+  function readDrums(d,s,id){
+    const clip=S.read(s,id),track=d.tracks.find(t=>t.id===id);
+    if(track?.engine!=='sample')return clip.notes;
+    const map=clip.slices,asset=d.assets[track.asset];
+    if(!map||!asset||clip.silent||track.mute)return [];
+    let cached=decoded.get(asset);
+    if(cached?.data!==asset.data){
+      cached={data:asset.data,pcm:S.decode(asset.data)};
+      decoded.set(asset,cached);
+    }
+    const reverse=track.params.reverse>.5;
+    const hits=map.pads.map((pad,i)=>{
+      if(!pad.level||pad.role==='ignore')return null;
+      const {role,rms}=StudioSlices.analyze(cached.pcm,map,i,reverse);
+      const p=drumPitch[pad.role??role];
+      if(p===undefined)return null;
+      return {p,gain:pad.level/100*Math.min(1,.4+1.5*Math.sqrt(rms))};
+    });
+    const notes=[];
+    for(const n of clip.notes){
+      const hit=hits[n[1]-60];
+      if(!hit)continue;
+      const copy=n.slice();
+      copy[1]=hit.p;
+      copy[3]=Math.min(127,n[3]*hit.gain);
+      notes.push(copy);
+    }
+    return notes;
+  }
+  function drumPulses(d,s,id,test){
+    return pulses(s,id,test,readDrums(d,s,id));
+  }
   function defaults(d,s,focus){
     const pool=d.tracks.filter(pitched);
     const choose=list=>list.find(t=>t.id===focus)||list.find(t=>active(s,t.id)&&!t.mute&&!s.clips[t.id]?.silent)||list[0];
-    const kit=choose(d.tracks.filter(t=>t.engine==='kit'))?.id||'';
+    const drums=d.tracks.filter(t=>drumSource(s,t));
+    // Retain the kit as the default in existing mixed projects. Focusing
+    // a playing break takes precedence, including over a playing kit.
+    const kitsFirst=drums.filter(t=>t.engine==='kit').concat(drums.filter(t=>t.engine==='sample'));
+    const kit=choose(kitsFirst)?.id||'';
     const bass=choose(pool.filter(nominalBass))?.id||'';
     const guides=pool.filter(t=>t.id!==bass&&active(s,t.id)&&!t.mute&&!s.clips[t.id]?.silent);
     const guide=guides.find(t=>t.id===focus)||choose(guides.filter(t=>/rhythm|riff|ритм|рифф/i.test(t.name)))||choose(guides);
     const haveKit=active(s,kit),haveBass=active(s,bass);
-    const keep=haveBass&&(!haveKit||focus===bass)?'bass':haveKit&&(!haveBass||focus===kit)?'kit':'';
+    const sliced=!!s.clips[kit]?.slices;
+    const keep=sliced?'kit':haveBass&&(!haveKit||focus===bass)?'bass':haveKit&&(!haveBass||focus===kit)?'kit':'';
     const first=S.read(s,bass).notes.find(n=>n[4]&&n[0]<Math.min(s.bars*32,S.cycle(s,bass)));
     return {kit,bass,guide:guide?.id||(haveBass?bass:''),keep,root:(first?.[1]??4)%12,style:'break',density:52,dialogue:50,variant:1};
   }
@@ -29,9 +70,9 @@ globalThis.StudioDuo=(()=>{
   }
   // A chord counts as one attack. Read only the audible portion of a cycle,
   // including cycles that restart in the middle of the next bar.
-  function pulses(s,id,test=()=>true){
+  function pulses(s,id,test=()=>true,notes=S.read(s,id).notes){
     const bars=range(s.bars).map(()=>new Map()),length=S.cycle(s,id);
-    for(const [x,p,len,v,prob,,dt=0,gate=len*60] of S.read(s,id).notes){
+    for(const [x,p,len,v,prob,,dt=0,gate=len*60] of notes){
       if(x>=length||!prob||!test(p))continue;
       for(let pos=x;pos<32*s.bars;pos+=length){
         const row=bars[pos>>5],i=pos%32,prev=row.get(i);
@@ -72,14 +113,14 @@ globalThis.StudioDuo=(()=>{
     for(const s of d.scenes){
       if(!kit||!bass||!s.clips[kit]||!s.clips[bass]||s.clips[kit].silent||s.clips[bass].silent)continue;
       const end=Math.min(s.bars*32,S.cycle(s,kit),S.cycle(s,bass));
-      function attacks(id,accept){
+      function attacks(notes,accept){
         const times=new Set();
-        for(const [x,p,,v,prob,,dt=0] of S.read(s,id).notes){
+        for(const [x,p,,v,prob,,dt=0] of notes){
           if(x<end&&prob&&accept(p))times.add(Math.round((x+dt/60)/2));
         }
         return times;
       }
-      const k=attacks(kit,kick),b=attacks(bass,()=>true);
+      const k=attacks(readDrums(d,s,kit),kick),b=attacks(S.read(s,bass).notes,()=>true);
       for(let bar=0;bar<Math.floor(end/32);bar++){
         const grid=range(16).map(i=>i+bar*16);
         if(!grid.some(i=>k.has(i))||!grid.some(i=>b.has(i)))continue;
@@ -145,7 +186,7 @@ globalThis.StudioDuo=(()=>{
     const offbeat=i=>(i&2)!==0;
     const footing=i=>(i===0?2.4:0)+ref(i)*1.4+beat(i)*(heavy?1.05:.55);
     const kickScore=i=>footing(i)+reuse('k',i)+(offbeat(i)&&!heavy?.45:0)-(back.includes(i)?1.1:0);
-    const bassScore=i=>footing(i)+reuse('b',i)+(offbeat(i)&&answer?.44:0)+
+    const bassScore=i=>footing(i)+reuse('b',i)+(offbeat(i)&&answer?.44:0)-(f.sliced&&back.includes(i)?.95:0)+
       (f.reply&&!riff.has(i)&&(riff.has(i-2)||riff.has(i-4))?.87:0);
     const kBase=(half?1.65:heavy?3.3:2.5)+density*(heavy?5.4:4.5);
     const bBase=(half?1.6:2.25)+density*(heavy?6:5.4);
@@ -292,12 +333,13 @@ globalThis.StudioDuo=(()=>{
   function compose(d,s,o){
     const {kit,bass,guide,keep,style}=o;
     const track=id=>d.tracks.find(t=>t.id===id);
-    if(!['','kit','bass'].includes(keep)||kit&&track(kit)?.engine!=='kit'||
+    if(!['','kit','bass'].includes(keep)||kit&&(!drumSource(s,track(kit))||track(kit).engine==='sample'&&keep!=='kit')||
        bass&&(!track(bass)||!pitched(track(bass)))||
        guide&&(!track(guide)||!pitched(track(guide)))||
        keep&&!active(s,o[keep]))throw Error('Проверь дорожки дуэта');
     const stats=profile(d,kit,bass),groove=pulses(s,guide);
-    const kicks=pulses(s,kit,kick),low=pulses(s,bass),hands=pulses(s,kit,p=>!kick(p));
+    const hits=readDrums(d,s,kit);
+    const kicks=pulses(s,kit,kick,hits),low=pulses(s,bass),hands=pulses(s,kit,p=>!kick(p),hits);
     const roots=o.roots||harmony(groove,o.root),plans=[],drumNotes=[],bassNotes=[];
     const swing=bass&&track(bass).swing>=0?track(bass).swing:d.swing;
     const transpose=bass?(2-Math.round((S.sound(s,track(bass)).params.octave??.5)*4))*12:12;
@@ -314,7 +356,7 @@ globalThis.StudioDuo=(()=>{
       const back=keep==='kit'?sorted(hands[bar]).filter(i=>[38,40].includes(hands[bar].get(i).p)):
         style==='half'?[16]:[8,24];
       const f={bar,variant:o.variant,bars:s.bars,style,back,keep,density,dialogue,roots,ending,stats,swing,transpose,
-        key:o.root,scale:o.scale,constraints:o.constraints?.[bar],reply:o.reply,
+        sliced:track(kit)?.engine==='sample',key:o.root,scale:o.scale,constraints:o.constraints?.[bar],reply:o.reply,
         returning:o.reprise&&bar%4===2&&roots[bar*32]===roots[(bar-2)*32],
         riff:groove[bar],drums:keep==='kit'?kicks[bar]:new Map(),low:keep==='bass'?low[bar]:new Map(),
         prev:plans[bar-2]||plans[bar-1]};
@@ -333,7 +375,12 @@ globalThis.StudioDuo=(()=>{
       let id=o[role];
       if(!id){
         const t=S.add(doc,role);id=t.id;
-        if(role==='bass'){S.patch(t,'bass',0);t.source=ids.kit;t.duck=28}
+        if(role==='bass'){
+          S.patch(t,'bass',0);t.source=ids.kit;t.duck=28;
+          // New bass notes inherit the break's microtiming. Applying the
+          // project's swing again would move them away from the attacks.
+          if(s.clips[ids.kit]?.slices)t.swing=doc.tracks.find(a=>a.id===ids.kit).swing;
+        }
       }
       ids[role]=id;
       if(proposal[role]){
@@ -358,5 +405,5 @@ globalThis.StudioDuo=(()=>{
     }
     return result;
   }
-  return {active,pitched,defaults,profile,pulses,compose,preview,apply,kick,nominalBass,random,harmony};
+  return {active,pitched,drumSource,drumPulses,defaults,profile,pulses,compose,preview,apply,kick,nominalBass,random,harmony};
 })();

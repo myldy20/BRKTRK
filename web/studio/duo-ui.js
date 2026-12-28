@@ -8,7 +8,7 @@ function duetMenu(key,name,items){
 }
 function duetSetup(controls){
   const {o}=duet,s=scene();
-  const kits=d.tracks.filter(t=>t.engine==='kit'),pitched=d.tracks.filter(Duo.pitched);
+  const kits=d.tracks.filter(t=>Duo.drumSource(s,t)),pitched=d.tracks.filter(Duo.pitched);
   const guides=pitched.filter(t=>Duo.active(s,t.id)&&(!t.mute&&!s.clips[t.id]?.silent||t.id===o.bass));
   const items=tracks=>tracks.map(t=>[t.id,t.name]);
   const sources=pair(duetMenu('kit','Ударные',[...items(kits),['','+ Ударные']]),
@@ -28,9 +28,10 @@ function duetView(){
   const toggle=(id,title,lit,off=false)=>btn('duo:'+id,title,lit?'on':'','','aria-pressed="'+lit+'" '+(off?'disabled':''));
   const control=(key,a,b)=>'<label class="duetRange"><span>'+a+'</span><input type="range" data-duet="'+key+
     '" value="'+o[key]+'" min="0" max="100" step="1" aria-label="'+a+' — '+b+'"><span>'+b+'</span></label>';
-  const modes=[['','Обе партии']];
+  const sliced=!!s.clips[o.kit]?.slices;
+  const modes=sliced?[]:[['','Обе партии']];
   if(Duo.active(s,o.kit))modes.push(['kit','Только бас']);
-  if(Duo.active(s,o.bass))modes.push(['bass','Только ударные']);
+  if(!sliced&&Duo.active(s,o.bass))modes.push(['bass','Только ударные']);
   const hasOriginal=Object.values(s.clips).some(c=>c.notes.length);
   const affected=['kit','bass'].filter(r=>o.keep!==r);
   duet.duplicate=affected.some(r=>s.clips[o[r]]?.notes.length||s.clips[o[r]]?.length||s.clips[o[r]]?.silent);
@@ -99,7 +100,7 @@ function duetClock(pos){
   else duetCursor(pos);
 }
 function duetLanes(s,ids){
-  const kit=test=>Duo.pulses(s,ids.kit,test);
+  const kit=test=>Duo.drumPulses(d,s,ids.kit,test);
   const snare=p=>p===37||p===38||p===39||p===40;
   return [kit(Duo.kick),kit(snare),kit(p=>!Duo.kick(p)&&!snare(p)),Duo.pulses(s,ids.bass)];
 }
@@ -209,7 +210,8 @@ modal.addEventListener('change',e=>{
   const {o}=duet;
   duet.expanded=$('#duetSetup').open;
   o[key]=el.tagName==='SELECT'&&key!=='root'?el.value:+el.value;
-  if(o.keep&&!Duo.active(scene(),o[o.keep]))o.keep='';
+  if(scene().clips[o.kit]?.slices)o.keep='kit';
+  else if(o.keep&&!Duo.active(scene(),o[o.keep]))o.keep='';
   if(['style','density','dialogue'].includes(key)){
     duet.slots[o.slot][key]=o[key];duet.cache[o.slot]=null;
   }else{

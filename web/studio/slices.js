@@ -5,6 +5,34 @@
 globalThis.StudioSlices=(()=>{
   const rate=24000, min=192, limit=32;
   const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
+  const roles={kick:'Бочка',snare:'Малый',hat:'Хэт / тарелка',other:'Другое',ignore:'Пропустить'};
+  const analyses=new WeakMap();
+  // Measure the first 60 ms in playback direction. A slice may contain a
+  // whole phrase: only its first attack has a corresponding sequencer note.
+  function analyze(pcm,map,i,reverse=false){
+    const pad=map.pads[i],start=map.cuts[i],end=map.cuts[i+1],back=pad.reverse!==reverse;
+    const cached=analyses.get(pad);
+    if(cached&&cached.pcm===pcm&&cached.start===start&&cached.end===end&&cached.back===back)return cached.result;
+    const size=Math.min(end-start,Math.round(rate*.06));
+    let low=0,deep=0,body=0,total=0,bass=0,sub=0,mid=0;
+    // One-pole low passes at 150 Hz and 2.4 kHz, at Studio's fixed 24 kHz.
+    for(let j=0;j<size;j++){
+      const x=pcm[back?end-1-j:start+j];
+      low+=.03851*(x-low);deep+=.03851*(low-deep);body+=.46651*(x-body);
+      total+=x*x;bass+=low*low;sub+=deep*deep;mid+=body*body;
+    }
+    const rms=Math.sqrt(total/size);
+    let role='other';
+    if(rms<.00015)role='ignore';
+    // A low snare or tom can pass the first filter. A kick generally
+    // retains more low-end energy through a second 150 Hz stage.
+    else if(bass/total>.3&&sub>.5*bass&&mid/total>.5)role='kick';
+    else if(mid/total<.36&&bass/total<.10)role='hat';
+    else if(mid/total>.46&&(bass/total<.26||sub<.5*bass))role='snare';
+    const result={role,rms};
+    analyses.set(pad,{pcm,start,end,back,result});
+    return result;
+  }
   function valid(map,frames){
     const int=(v,a,b)=>Number.isInteger(v)&&v>=a&&v<=b;
     if(!map||!Array.isArray(map.cuts)||!Array.isArray(map.pads)||!int(map.bars,1,8)||
@@ -13,7 +41,8 @@ globalThis.StudioSlices=(()=>{
     for(let i=0;i<map.cuts.length;i++){
       if(!int(map.cuts[i],i?map.cuts[i-1]+min:0,frames))return false;
     }
-    return map.pads.every(p=>p&&int(p.tune,-24,24)&&int(p.level,0,150)&&typeof p.reverse==='boolean');
+    return map.pads.every(p=>p&&int(p.tune,-24,24)&&int(p.level,0,150)&&typeof p.reverse==='boolean'&&
+      (p.role===undefined||typeof p.role==='string'&&Object.hasOwn(roles,p.role)));
   }
   const pad=()=>({tune:0,level:100,reverse:false});
   function make(cuts,bars=1,sync=false){
@@ -33,6 +62,7 @@ globalThis.StudioSlices=(()=>{
     const i=map.cuts.findIndex(p=>p>x);
     if(i<1||map.pads.length>=limit||x-map.cuts[i-1]<min||map.cuts[i]-x<min)return -1;
     map.cuts.splice(i,0,x);map.pads.splice(i,0,{...map.pads[i-1]});
+    delete map.pads[i].role; // A new attack starts at this cut.
     return i;
   }
   function join(map,i){
@@ -155,5 +185,5 @@ globalThis.StudioSlices=(()=>{
     install(next,lane,map,true);
     return {scene:next,track:lane};
   }
-  return {rate,min,limit,valid,make,grid,move,split,join,detect,bpm,pattern,install,reorder,capture,variation};
+  return {rate,min,limit,roles,analyze,valid,make,grid,move,split,join,detect,bpm,pattern,install,reorder,capture,variation};
 })();

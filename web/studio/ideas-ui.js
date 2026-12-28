@@ -33,7 +33,12 @@ function ideaPlot(){
     return '<rect rx="2" x="'+pos(n)+'" y="'+height(n)+'" width="'+w+'" height="6" fill="'+col+'" opacity="'+(.42+n[3]/219)+'"/>'+path;
   }).join('');
   const source=byId(m.o.source);
-  const guide=source?Duo.pulses(scene(),source.id,source.engine==='kit'?Duo.kick:()=>true)[m.view]:null;
+  let guide;
+  if(source){
+    const drums=source.engine==='kit'||m.o.role==='bass'&&Duo.drumSource(scene(),source);
+    const rows=drums?Duo.drumPulses(d,scene(),source.id,Duo.kick):Duo.pulses(scene(),source.id);
+    guide=rows[m.view];
+  }
   const refs=guide?[...guide.keys()].map(i=>'<rect x="'+(5+10*i)+'" y="68" rx="1.5" width="6" height="4" fill="#7892ba"/>').join(''):'';
   const heading=!res||m.before?'Оригинал':'Вариант '+(m.index+1);
   $('#ideaPlot').innerHTML='<div class="row"><b>'+heading+'</b><small>Такт '+(m.view+1)+' / '+bars+'</small>'+
@@ -68,7 +73,8 @@ function ideaView(){
   const [from,to]=Ideas.bounds(scene(),t,o);
   if(to-from>16)locks.push(['call','Оставить первые 2 доли']);
   const canLock=!['kit','hits'].includes(o.role)&&(r||current().notes.some(n=>n[0]>=from&&n[0]<to));
-  const options=ideaMenu('source','Опора',[['','Только ритм-секция'],...items.filter(a=>o.role!=='bass'&&o.role!=='kit'||a.engine!=='sample').map(a=>[a.id,a.name])])+
+  const sources=items.filter(a=>Ideas.canGuide(scene(),a,o.role));
+  const options=ideaMenu('source','Опора',[['','Только ритм-секция'],...sources.map(a=>[a.id,a.name])])+
     ideaMenu('key','Тоника',[[-1,'Авто'],...noteNames]);
   const canApply=r&&!m.before;
   const roleSelect=Ideas.roles(t,scene()).map(k=>[k,Ideas.names[k]]);
@@ -201,6 +207,7 @@ modal.addEventListener('change',e=>{
   const el=e.target,key=el.dataset.idea,m=idea;if(!m||!key)return;
   const o=m.o;m.expanded=$('#ideaSettings').open;
   o[key]=['key','density','movement'].includes(key)?+el.value:el.value;
+  if(key==='role'&&o.source&&!Ideas.canGuide(scene(),byId(o.source),o.role))o.source='';
   if(key==='lock')m.locked=m.draft?.part||current().notes;
   else{
     if(key==='scope'||key==='role'){o.lock='';m.locked=null}

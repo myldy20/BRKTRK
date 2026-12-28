@@ -245,10 +245,13 @@ function samplerSound(t,knob){
     <small>Общие настройки дорожки. Нарезка действует только в этой сцене.</small>
     ${btn('engine','Сменить инструмент','soft')}</div>`;
   const i=padIndex,piece=m.pads[i];
+  const guess=Chop.analyze(pcm,m,i,p.reverse>.5).role;
+  const roleChoices=[['auto','Авто · '+Chop.roles[guess]],...Object.entries(Chop.roles)];
   return `<div class="rack sampleRack">${head}
     <div class="row"><small>${esc(scene().name)} · ${m.bars} т.</small>${btn('slice:open','Метки · '+m.pads.length,'soft','Изменить нарезку')}</div>
     ${waveform(pcm,m.cuts,i)+padBank(m,i)}
     <div class="row"><b>${sliceTitle(i)}</b>${btn('slice:reverse','↶ Реверс',piece.reverse?'on':'soft')}</div>
+    ${option('sliceRole',piece.role??'auto','Роль для баса',roleChoices)}
     ${slider('cut.tune',piece.tune,-24,24,'Высота',tid,1,piece.tune+' ст.')+slider('cut.level',piece.level,0,150,'Уровень',tid,1,piece.level+'%')}
     ${pair(btn('slice:sync','В темп',m.sync?'on':''),btn('slice:choke','Обрыв хвоста',m.choke?'on':''))}
     <small>${m.sync?'Скорость зависит от BPM.':'Высота не зависит от BPM.'} Изменения только для этой сцены.</small>
@@ -289,7 +292,9 @@ function slicePart(){
       btn('pad:write','Ввод по шагам',writing?'on':'soft')}</div>
     ${padBank(m,padIndex)}
     <small>${writing?'Коснись пэда, чтобы записать его на выбранный шаг.':playing?'Играй поверх партии. Чтобы заменить удар, коснись шага.':'Нажми на шаг, потом на пэд для замены удара.'}</small>
-    ${pair(btn('ideas','Идеи','on'),btn('slice:ideas','Переставить'))+btn('slice:sound','Настроить слайс','soft')}
+    ${pair(btn('ideas','Идеи','on'),btn('slice:ideas','Переставить'))}
+    ${Duo.drumSource(scene(),track())?pair(btn('duo','Бас под брейк','on'),btn('slice:sound','Настроить слайс','soft')):
+      btn('slice:sound','Настроить слайс','soft')}
     <div class="row"><small>${esc(scene().name)} · ${m.pads.length} слайсов</small>${btn('barloop',ico('loop',16)+' Такт',mode==='bar'?'on':'soft')}</div>
     </div>`;
 }

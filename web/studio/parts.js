@@ -355,6 +355,11 @@ document.addEventListener('change',e=>{
   const t=track(),v=el.value;
   if(key==='preset')return applyPatch(v);
   change(()=>{
+    if(key==='sliceRole'&&sliced()){
+      const pad=sliced().pads[padIndex];
+      if(v==='auto')delete pad.role;
+      else if(Object.hasOwn(StudioSlices.roles,v))pad.role=v;
+    }
     if(key==='duckMode')t.duckMode=v;
     if(key==='source'){t.source=v||null;if(v&&!t.duck)t.duck=50}
     if(key.startsWith('p.')){
