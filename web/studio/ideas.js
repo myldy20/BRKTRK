@@ -29,13 +29,16 @@ globalThis.StudioIdeas=(()=>{
     return [...new Set([first,...(t.engine==='acid'?['bass','arp','lead']:
       ['riff','bass','keys','lead','reply','arp','pad','chip','acid'])])];
   }
+  function canGuide(s,t,role){
+    return t.engine!=='sample'||!['bass','kit'].includes(role)||role==='bass'&&D.drumSource(s,t);
+  }
   function defaults(d,s,t,bar=0){
     const others=d.tracks.filter(a=>a!==t&&live(s,a));
     const candidates=others.filter(D.pitched);
     const harmonic=candidates.find(a=>role(a,s)==='riff'||['keys','pad'].includes(role(a,s)));
-    const bass=candidates.find(a=>D.nominalBass(a)),kit=others.find(a=>a.engine==='kit');
-    const source=harmonic||bass||candidates[0]||kit;
     const type=role(t,s);
+    const bass=candidates.find(a=>D.nominalBass(a)),kit=others.find(a=>a.engine==='kit');
+    const source=harmonic||bass||candidates[0]||kit||(type==='bass'&&others.find(a=>D.drumSource(s,a)));
     return {role:type,source:source?.id||'',key:-1,density:type==='bass'?68:55,movement:62,
       scope:S.read(s,t.id).notes.length?'bar':'clip',bar,variant:1,lock:''};
   }
@@ -72,13 +75,15 @@ globalThis.StudioIdeas=(()=>{
     const others=d.tracks.filter(a=>a!==t&&live(s,a));
     const src=o.source===t.id&&D.active(s,t.id)?t:others.find(a=>a.id===o.source);
     const harmonic=src&&D.pitched(src)?src:null;
-    const kit=src?.engine==='kit'?src:others.find(a=>a.engine==='kit'&&a.id===o.kit)||others.find(a=>a.engine==='kit');
-    const bass=others.find(a=>D.nominalBass(a));
+    const drums=others.filter(a=>a.engine==='kit'||(o.role==='bass'||a.id===o.kit)&&D.drumSource(s,a));
+    const drumGuide=src?.engine==='kit'||drums.includes(src);
+    const kit=drumGuide?src:drums.find(a=>a.id===o.kit)||drums.find(a=>a.engine==='kit')||drums[0];
+    const bass=others.find(a=>D.pitched(a)&&D.nominalBass(a));
     const input=others.filter(D.pitched);
     if((!input.length||D.nominalBass(t))&&D.pitched(t)&&D.active(s,t.id))input.push(t);
     const key=keyOf(s,input,o.key);
-    const groove=D.pulses(s,harmonic?.id),kicks=D.pulses(s,kit?.id,D.kick);
-    const rhythm=src?.engine==='kit'?kicks:src&&!harmonic?D.pulses(s,src.id):groove;
+    const groove=D.pulses(s,harmonic?.id),kicks=D.drumPulses(d,s,kit?.id,D.kick);
+    const rhythm=drumGuide?kicks:src&&!harmonic?D.pulses(s,src.id):groove;
     // Ignore ornamental bass pickups as harmony changes. Hold the first
     // chord across any silence preceding its first attack.
     const changes=groove.map(row=>{
@@ -330,5 +335,5 @@ globalThis.StudioIdeas=(()=>{
     const doc={...v.doc,scenes:[{...s,clips:{...s.clips,[t.id]:clip}}]};
     return {...v,clip,part,doc};
   }
-  return {names,role,roles,defaults,bounds,compose,context,articulate,withPins};
+  return {names,role,roles,canGuide,defaults,bounds,compose,context,articulate,withPins};
 })();

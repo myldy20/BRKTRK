@@ -609,7 +609,28 @@
       assert(studioApp.Studio.valid(edited)&&filled.length>hits.length&&
         hits.every(n=>filled.some(a=>JSON.stringify(a)===JSON.stringify(n))),"Euclidean fill corrupted sliced clip");
       tap("undo");
-      tap("tab:sound");tap("pad:next");tap("pad:hit:15");
+      tap("tab:sound");
+      const roleMenu=ui.querySelector('[data-menu="sliceRole"]');
+      assert(roleMenu?.value==="auto","Missing slice role selector");
+      roleMenu.value="ignore";
+      roleMenu.dispatchEvent(new studioApp.Event("change",{bubbles:true}));
+      const assigned=await readStudio();
+      const src=assigned.scenes.find(s=>s.id===imported.id).clips[bankId];
+      assert(src.slices.pads[0].role==="ignore"&&assigned.scenes.filter(s=>s.clips[bankId]?.slices.pads[0].role).length===1,
+        "A pad override must persist in only one scene");
+      tap("tab:part");tap("duo");
+      const keepMenu=ui.querySelector('[data-duet="keep"]');
+      assert(ui.querySelector('[data-duet="kit"]')?.value===bankId&&keepMenu?.value==="kit"&&keepMenu.options.length===1,
+        "Starting from a break must keep that sampler, even alongside a kit");
+      tap("duo:next");tap("duo:stage");
+      const arranged=await readStudio(),sourceIndex=assigned.scenes.findIndex(s=>s.id===imported.id);
+      assert(studioApp.Studio.valid(arranged)&&arranged.scenes.length===assigned.scenes.length+3&&
+        arranged.scenes.slice(sourceIndex,sourceIndex+4).every(s=>JSON.stringify(s.clips[bankId])===JSON.stringify(src)),
+        "Staging bass takes rewrote the break");
+      tap("undo");tap("undo");
+      tap("page:tracks");tap("edit:"+bankId);tap("tab:sound");
+      assert(ui.querySelector('[data-menu="sliceRole"]').value==="auto","Undo lost automatic detection");
+      tap("pad:next");tap("pad:hit:15");
       tap("add");tap("breaks:open");
       for(let i=0;i<150 && !ui.querySelector(".bankRow");i++) await wait(40);
       tap("breaks:A:7");

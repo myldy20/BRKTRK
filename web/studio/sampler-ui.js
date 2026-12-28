@@ -61,7 +61,8 @@ function openCuts(bounce){
     const sensitivity=60;
     const bars=bounce?1:clamp(Math.round((to-from)/Chop.rate*d.bpm/240),1,8);
     const map=prior?copy(prior):Chop.make(Chop.detect(pcm,from,to,sensitivity),bars);
-    cutting={pcm,source,from,to,map,index:0,sensitivity,mode:prior?'manual':'auto',prior,changed:false,adding:false};
+    const reverse=!bounce&&t.params.reverse>.5;
+    cutting={pcm,source,from,to,map,reverse,index:0,sensitivity,mode:prior?'manual':'auto',prior,changed:false,adding:false};
     popup(bounce?'Снять такт '+(bar+1):'Нарезка · '+s.name,'<div id="cutDraft"></div>');
     renderCuts();
   }catch(err){modal.close();say(err.message)}
@@ -146,7 +147,7 @@ function hookCuts(){
     if(!drag||e.pointerId!==drag.id)return;
     const x=frame(e);
     if(c.adding){
-      const next=Chop.split(m,x);
+      const next=Chop.split(m,x,c.reverse);
       if(next<0){$('#cutHint').textContent='Отступи от соседних меток хотя бы на 8 мс.';drag=null;return}
       c.index=next;c.mode='manual';c.changed=true;c.adding=false;
     }else if(!drag.moved)c.index=clamp(m.cuts.findLastIndex(p=>p<=x),0,m.pads.length-1);
@@ -169,7 +170,7 @@ async function listenCut(){
     if(c!==cutting||token!==cutPlayback||!modal.open)return;
     const m=c.map,i=c.index,p=m.pads[i],n=m.cuts[i+1]-m.cuts[i];
     const params=c.source?null:track().params;
-    const back=p.reverse!==!!(params?.reverse>.5);
+    const back=p.reverse!==c.reverse;
     const b=ctx.createBuffer(1,n,Chop.rate);
     const data=b.getChannelData(0);
     for(let j=0;j<n;j++)data[j]=c.pcm[back?m.cuts[i+1]-1-j:m.cuts[i]+j]*Math.min(1,j/11,(n-j)/44);
@@ -204,7 +205,7 @@ function cutAction(cmd,value){
   if(cmd==='mode')recut(value);
   if(cmd==='sync'||cmd==='choke')m[cmd]=!m[cmd];
   if(cmd==='add')c.adding=!c.adding;
-  if(cmd==='remove'){Chop.join(m,c.index--);c.changed=true;c.mode='manual';c.adding=false}
+  if(cmd==='remove'){Chop.join(m,c.index--,c.reverse);c.changed=true;c.mode='manual';c.adding=false}
   if(cmd==='prev')c.index--;
   if(cmd==='next')c.index++;
   if(cmd==='minus'||cmd==='plus'){
@@ -245,10 +246,13 @@ function samplerSound(t,knob){
     <small>Общие настройки дорожки. Нарезка действует только в этой сцене.</small>
     ${btn('engine','Сменить инструмент','soft')}</div>`;
   const i=padIndex,piece=m.pads[i];
+  const guess=Chop.analyze(pcm,m,i,p.reverse>.5).role;
+  const roleChoices=[['auto','Авто · '+Chop.roles[guess]],...Object.entries(Chop.roles)];
   return `<div class="rack sampleRack">${head}
     <div class="row"><small>${esc(scene().name)} · ${m.bars} т.</small>${btn('slice:open','Метки · '+m.pads.length,'soft','Изменить нарезку')}</div>
     ${waveform(pcm,m.cuts,i)+padBank(m,i)}
     <div class="row"><b>${sliceTitle(i)}</b>${btn('slice:reverse','↶ Реверс',piece.reverse?'on':'soft')}</div>
+    ${option('sliceRole',piece.role??'auto','Роль для баса',roleChoices)}
     ${slider('cut.tune',piece.tune,-24,24,'Высота',tid,1,piece.tune+' ст.')+slider('cut.level',piece.level,0,150,'Уровень',tid,1,piece.level+'%')}
     ${pair(btn('slice:sync','В темп',m.sync?'on':''),btn('slice:choke','Обрыв хвоста',m.choke?'on':''))}
     <small>${m.sync?'Скорость зависит от BPM.':'Высота не зависит от BPM.'} Изменения только для этой сцены.</small>
@@ -289,7 +293,9 @@ function slicePart(){
       btn('pad:write','Ввод по шагам',writing?'on':'soft')}</div>
     ${padBank(m,padIndex)}
     <small>${writing?'Коснись пэда, чтобы записать его на выбранный шаг.':playing?'Играй поверх партии. Чтобы заменить удар, коснись шага.':'Нажми на шаг, потом на пэд для замены удара.'}</small>
-    ${pair(btn('ideas','Идеи','on'),btn('slice:ideas','Переставить'))+btn('slice:sound','Настроить слайс','soft')}
+    ${pair(btn('ideas','Идеи','on'),btn('slice:ideas','Переставить'))}
+    ${Duo.drumSource(scene(),track())?pair(btn('duo','Бас под брейк','on'),btn('slice:sound','Настроить слайс','soft')):
+      btn('slice:sound','Настроить слайс','soft')}
     <div class="row"><small>${esc(scene().name)} · ${m.pads.length} слайсов</small>${btn('barloop',ico('loop',16)+' Такт',mode==='bar'?'on':'soft')}</div>
     </div>`;
 }

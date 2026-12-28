@@ -83,7 +83,7 @@ globalThis.StudioBand=(()=>{
     for(const part of ['kit','bass'])if(best[part]){
       if(part==='bass'){
         const kit=D.preview(d,s,o,best);
-        ctx.kicks=D.pulses(kit.scene,kit.ids.kit,D.kick);
+        ctx.kicks=D.drumPulses(kit.doc,kit.scene,kit.ids.kit,D.kick);
         best.bass=lowVoice(best.bass,bass,ctx,{...options,variant:chosen});
       }
       const end=s.bars*32;
