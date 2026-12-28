@@ -61,7 +61,8 @@ function openCuts(bounce){
     const sensitivity=60;
     const bars=bounce?1:clamp(Math.round((to-from)/Chop.rate*d.bpm/240),1,8);
     const map=prior?copy(prior):Chop.make(Chop.detect(pcm,from,to,sensitivity),bars);
-    cutting={pcm,source,from,to,map,index:0,sensitivity,mode:prior?'manual':'auto',prior,changed:false,adding:false};
+    const reverse=!bounce&&t.params.reverse>.5;
+    cutting={pcm,source,from,to,map,reverse,index:0,sensitivity,mode:prior?'manual':'auto',prior,changed:false,adding:false};
     popup(bounce?'Снять такт '+(bar+1):'Нарезка · '+s.name,'<div id="cutDraft"></div>');
     renderCuts();
   }catch(err){modal.close();say(err.message)}
@@ -146,7 +147,7 @@ function hookCuts(){
     if(!drag||e.pointerId!==drag.id)return;
     const x=frame(e);
     if(c.adding){
-      const next=Chop.split(m,x);
+      const next=Chop.split(m,x,c.reverse);
       if(next<0){$('#cutHint').textContent='Отступи от соседних меток хотя бы на 8 мс.';drag=null;return}
       c.index=next;c.mode='manual';c.changed=true;c.adding=false;
     }else if(!drag.moved)c.index=clamp(m.cuts.findLastIndex(p=>p<=x),0,m.pads.length-1);
@@ -169,7 +170,7 @@ async function listenCut(){
     if(c!==cutting||token!==cutPlayback||!modal.open)return;
     const m=c.map,i=c.index,p=m.pads[i],n=m.cuts[i+1]-m.cuts[i];
     const params=c.source?null:track().params;
-    const back=p.reverse!==!!(params?.reverse>.5);
+    const back=p.reverse!==c.reverse;
     const b=ctx.createBuffer(1,n,Chop.rate);
     const data=b.getChannelData(0);
     for(let j=0;j<n;j++)data[j]=c.pcm[back?m.cuts[i+1]-1-j:m.cuts[i]+j]*Math.min(1,j/11,(n-j)/44);
@@ -204,7 +205,7 @@ function cutAction(cmd,value){
   if(cmd==='mode')recut(value);
   if(cmd==='sync'||cmd==='choke')m[cmd]=!m[cmd];
   if(cmd==='add')c.adding=!c.adding;
-  if(cmd==='remove'){Chop.join(m,c.index--);c.changed=true;c.mode='manual';c.adding=false}
+  if(cmd==='remove'){Chop.join(m,c.index--,c.reverse);c.changed=true;c.mode='manual';c.adding=false}
   if(cmd==='prev')c.index--;
   if(cmd==='next')c.index++;
   if(cmd==='minus'||cmd==='plus'){

@@ -59,6 +59,24 @@ async function test(){
   }
   const copy=S.copy(map);C.split(copy,2*size-300);
   assert.equal(copy.pads[1].role,'kick');assert.equal(copy.pads[2].role,undefined);
+  // A marker creates a new attack on the left for reverse playback.
+  // A second reversal at track level cancels the pad reversal.
+  for(const reverse of [false,true])for(const trackReverse of [false,true]){
+    const cut=C.make([0,2*size]);
+    Object.assign(cut.pads[0],{reverse,role:'kick',level:75,tune:4});
+    const prior=S.copy(cut),original=Number(reverse!==trackReverse);
+    assert.equal(C.split(cut,size,trackReverse),1);
+    assert.deepEqual(cut.pads[original],prior.pads[0]);
+    assert.equal(cut.pads[1-original].role,undefined);
+    cut.pads[1-original].role='hat';
+    C.join(cut,1,trackReverse);
+    assert.deepEqual(cut,prior);
+  }
+  const mixed=C.make([0,size,2*size]);
+  Object.assign(mixed.pads[0],{reverse:true,role:'snare'});
+  mixed.pads[1].role='kick';
+  C.join(mixed,1);
+  assert.equal(mixed.pads[0].role,undefined);
   const next=S.addScene(d,s);
   delete next.clips[t.id].slices.pads[0].role;
   next.clips[t.id].slices.pads[1].role='ignore';

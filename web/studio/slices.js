@@ -58,15 +58,24 @@ globalThis.StudioSlices=(()=>{
     if(i<=0||i>=a.length-1)return;
     a[i]=clamp(Math.round(position),a[i-1]+min,a[i+1]-min);
   }
-  function split(map,x){
+  function split(map,x,trackReverse=false){
     const i=map.cuts.findIndex(p=>p>x);
     if(i<1||map.pads.length>=limit||x-map.cuts[i-1]<min||map.cuts[i]-x<min)return -1;
     map.cuts.splice(i,0,x);map.pads.splice(i,0,{...map.pads[i-1]});
-    delete map.pads[i].role; // A new attack starts at this cut.
+    // Only the half starting playback at the new cut loses its label.
+    const back=map.pads[i].reverse!==trackReverse;
+    delete map.pads[back?i-1:i].role;
     return i;
   }
-  function join(map,i){
+  function join(map,i,trackReverse=false){
     if(i<=0||i>=map.pads.length)return;
+    const left=map.pads[i-1],right=map.pads[i];
+    // Joined slices keep the left pad's playback settings. In reverse,
+    // the new onset is the right edge, which may have no prior label.
+    if(left.reverse!==trackReverse){
+      if(right.reverse===left.reverse&&right.role!==undefined)left.role=right.role;
+      else delete left.role;
+    }
     map.cuts.splice(i,1);map.pads.splice(i,1);
   }
   // Positive energy flux in two bands. A high-frequency onset (e.g. a hat
