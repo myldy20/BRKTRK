@@ -51,7 +51,7 @@ globalThis.StudioRiff=(()=>{
   // A short step can end before the next visible cell (swing, a hidden
   // 32nd, or a truncated cycle). Never turn a new 303 attack into a slide.
   function room(n,end,next,swing){
-    const edge=next&&next[0]<=end?at(next,swing):at([end],swing);
+    const edge=Math.min(at([end],swing),next?at(next,swing):Infinity);
     return Math.max(1,Math.floor(edge-at(n,swing))-1);
   }
   function stepHit(x,root,kind,size,end,next,swing){
@@ -65,13 +65,13 @@ globalThis.StudioRiff=(()=>{
   }
   // Return a detached edit so the UI can disable impossible extensions
   // without touching the clip or spending an undo entry.
-  function extend(group,size,end,next,swing){
+  function extend(group,size,end,next,swing,firstSound=next){
     if(!group.length)return null;
     const x=group[0][0],ticks=Math.max(...group.map(gate));
     const from=x+Math.ceil(ticks/(60*size))*size,stop=Math.min(end,from+size);
     if(from>=end||next&&next[0]<stop)return null;
     const extra=Math.min(size*60,(stop-x)*60-8-ticks,
-      ...group.map(n=>room(n,stop,next,swing)-gate(n)));
+      ...group.map(n=>room(n,stop,firstSound,swing)-gate(n)));
     if(extra<1)return null;
     const notes=group.map(n=>{const a=n.slice();duration(a,gate(n)+extra);return a});
     return {notes,stop};

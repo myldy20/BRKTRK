@@ -23,12 +23,13 @@ const letter=k=>String.fromCharCode(65+k);
 const riffSwing=()=>track().swing>=0?track().swing:d.swing;
 const riffEnd=()=>Riff.limit(scene(),track());
 const riffGroup=()=>selected?Riff.group(current().notes,selected[0]):[];
-const riffFollowing=x=>{
+// Swing and per-note offsets can reverse the order of two nearby attacks.
+const riffFollowing=(x,byTime=false)=>{
   const end=riffEnd(),swing=riffSwing();
   let first;
   for(const n of current().notes){
     if(n[0]<=x||n[0]>=end)continue;
-    if(!first||n[0]<first[0]||n[0]===first[0]&&Riff.at(n,swing)<Riff.at(first,swing))first=n;
+    if(!first||(byTime?Riff.at(n,swing)<Riff.at(first,swing):Riff.order(n,first)<0))first=n;
   }
   return first;
 };
@@ -43,40 +44,39 @@ function riffModes(){
     [['keys','Клавиши'],['open','Пэды'],['notes','Сетка']].map(([id,name])=>
       btn('riff:'+id,name,active===id?'on':'bare','','aria-pressed="'+(active===id)+'"')).join('')+'</div>';
 }
-function writingKeys(){
-  return page==='edit'&&panel==='part'&&riff?.mode&&riff.keys&&riff.tid===tid&&riff.sid===sid&&riff.engine===track()?.engine;
+function hasWritePosition(){
+  return page==='edit'&&riff?.mode&&riff.keys&&riff.tid===tid&&riff.sid===sid&&riff.engine===track()?.engine;
 }
+const writingKeys=()=>panel==='part'&&hasWritePosition();
 function resetWrite(){
   if(!riff)return;
   riff.cursor=selected?.[0]??bar*32+part*8*zoom;
   riff.armed=false;
 }
 function writePosition(){
-  if(!writingKeys())return;
+  if(!hasWritePosition())return;
   const {cursor,armed}=riff;
   return {cursor,armed,selected,part,zoom};
 }
 function restoreWrite(pos){
-  if(!pos||!writingKeys())return;
+  if(!pos||!hasWritePosition())return;
   ({selected,part,zoom}=pos);
   riff.cursor=pos.cursor;riff.armed=pos.armed;riff.range=false;
 }
 function seekWrite(x){
   riff.cursor=Math.min(x,riffEnd());riff.armed=false;
-  if(riff.cursor===riffEnd())return;
-  const next=Math.floor(x/32),moved=next!==bar;
-  bar=next;part=Math.floor(x%32/(8*zoom));
-  if(moved){
-    selected=null;
-    if(playing&&mode==='bar')play(sid,bar);
-  }
+  // Keep the attack selected while the next empty step moves to a new bar.
+  // Only explicit navigation or a rest drops the previous extension target.
+  const visible=Math.min(x,riffEnd()-1),prev=bar;
+  bar=Math.floor(visible/32);part=Math.floor(visible%32/(8*zoom));
+  if(prev!==bar&&playing&&mode==='bar')play(sid,bar);
 }
 function canRetune(){
   return riff.armed&&selected?.[0]===riff.cursor;
 }
 function stretchStep(){
-  const g=riffGroup();
-  if(g.length&&g[0][0]%zoom===0)return Riff.extend(g,zoom,riffEnd(),riffFollowing(g[0][0]),riffSwing());
+  const g=riffGroup(),x=g[0]?.[0];
+  if(g.length&&x%zoom===0)return Riff.extend(g,zoom,riffEnd(),riffFollowing(x),riffSwing(),riffFollowing(x,true));
 }
 function keyHit(p){
   if(riff.listen)return Riff.stepHit(0,p,riff.shape,2,2,null,0);
@@ -86,7 +86,7 @@ function keyHit(p){
     if(!notes.length||p+notes.at(-1)[1]-notes[0][1]>127)return [];
     Riff.shift(notes,p-notes[0][1]);return notes;
   }
-  return Riff.stepHit(x,p,riff.shape,zoom,riffEnd(),riffFollowing(x),riffSwing());
+  return Riff.stepHit(x,p,riff.shape,zoom,riffEnd(),riffFollowing(x,true),riffSwing());
 }
 function playKey(p){
   if(riff.range)return;
@@ -244,7 +244,7 @@ function riffPanel(){
     (state.range?'<div class="row rActions"><small>'+(state.anchor===null?'Нажми первый шаг':'Нажми последний шаг')+'</small>'+btn('riff:range','Отмена','soft')+'</div>':
     !a?'<div class="row rActions">'+(repeat<0?'<small>'+hint+'</small>':
       btn('riff:repeat:'+repeat,ico('copy',15)+' Повторить такт '+(repeat+1),'on grow'))+'</div>':
-    '<div class="row rActions">'+btn('riff:edit',riffTag(g)+ico('pen',14),'grow soft','Изменить удар · '+riffTag(g),disable)+
+    '<div class="row rActions">'+btn('riff:edit',(a[0]<offset?'← ':'')+riffTag(g)+ico('pen',14),'grow soft','Изменить удар · '+riffTag(g),disable)+
     btn('riff:accent','Акцент',active?'on':'soft','Акцент',disable)+
     (isAcid?btn('riff:slide','Слайд',linked?'on':'soft','Слайд к следующей ноте',next?'':'disabled'):
     btn('riff:short','Глуш.',Riff.gate(a)<(state.keys?30*z:60)?'on':'soft','Глушение',disable))+
@@ -293,7 +293,7 @@ function riffPractice(){
 function riffEdit(){
   const g=riffGroup(),n=g[0];if(!n)return;
   const control=(key,label,v,min,max)=>'<label class="slider"><span>'+label+'</span><input type="range" aria-label="'+label+'" data-rparam="'+key+'" min="'+min+'" max="'+max+'" value="'+v+'"><output>'+v+'</output></label>';
-  popup('Шаг '+stepNumber(n[0])+' · '+gridUnit()+' · '+g.map(a=>pitch(a[1])).join(' '),
+  popup('Такт '+(Math.floor(n[0]/32)+1)+' · шаг '+stepNumber(n[0])+' · '+gridUnit()+' · '+g.map(a=>pitch(a[1])).join(' '),
     control('pitch','Полутоны',0,Math.max(-24,-g[0][1]),Math.min(24,127-g.at(-1)[1]))+
     control('time','Сдвиг',0,Math.max(...g.map(n=>-30-(n[6]||0))),Math.min(...g.map(n=>59-(n[6]||0))))+
     control('gate','Длина, тики',Riff.gate(n),1,Math.max(960,Riff.gate(n)))+
@@ -327,7 +327,7 @@ function riffAction(id,arg){
     case 'notes':case 'open':case 'keys':{
       if(!modal.open&&id===riffMode())return;
       modal.close();riff.mode=id!=='notes';riff.keys=id==='keys';riff.range=false;riff.anchor=null;riff.listen=false;
-      if(a){octave=clamp(Math.floor(a[1]/12)*12,0,115);part=Math.floor(a[0]%32/(8*zoom));gridTop=null}
+      if(a){octave=clamp(Math.floor(a[1]/12)*12,0,115);seekWrite(a[0]);gridTop=null}
       if(a&&riff.keys)riff.root=Math.floor(a[1]/12)*12;
       resetWrite();
       draw();return
@@ -393,7 +393,7 @@ function riffAction(id,arg){
       const next=Riff.bank(source,t);if(!next.length)throw Error('В этой партии нет подходящих ударов');
       use(next);
     }else if(id==='store'){
-      use(bank);t.riffPads[i]=Riff.stamp(g);riff.pad=i;riff.mode=true;
+      use(bank);t.riffPads[i]=Riff.stamp(g);riff.pad=i;riff.mode=true;seekWrite(a[0]);
     }else if(id==='done'){
       const value=k=>+$('[data-rparam="'+k+'"]').value;
       const delta=value('vel')-a[3],ticks=value('gate')-Riff.gate(a);

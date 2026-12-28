@@ -761,6 +761,19 @@
       assert(last.riffPads?.at(-1)?.[0][1]===49&&visible(".riffKey.armed"),"Chord capture from keys failed");
       tap("page:tracks");tap("edit:"+last.id);
       assert(visible(".riffKey"),"Custom pads must reopen directly");
+      tap("add");tap("create:fm:0");tap("bars");tap("length");
+      ui.querySelector("#length input").value="2";
+      ui.querySelector("#length").requestSubmit();
+      tap("riff:step:30");tap("riff:key:61");
+      assert(cursor()==="32"&&visible('[data-do="riff:tie"]:enabled'),"Tie disabled at the next bar");
+      tap("riff:tie");tap("riff:tie");
+      assert(cursor()==="36"&&(await savedSteps())[0][7]>240,"Ties must extend across bars");
+      tap("tab:sound");tap("undo");tap("tab:part");
+      assert(cursor()==="34"&&visible('[data-do="riff:tie"]:enabled'),"Undo from Sound lost the extension target");
+      tap("tab:fx");tap("redo");tap("tab:part");
+      assert(cursor()==="36"&&visible('[data-do="riff:tie"]:enabled'),"Redo from Effects lost the next write position");
+      tap("riff:notes");
+      assert(visible('[data-do="cell:30:61"].hit'),"Grid must return to the selected attack's bar");
       studio.remove();
 
       result.dataset.diagnostics = JSON.stringify({

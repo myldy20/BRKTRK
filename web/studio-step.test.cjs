@@ -33,6 +33,17 @@ assert.deepEqual(longer.notes.map(n=>n[6]),[-10,3,0]);
 assert.equal(R.extend(original,2,3,null,0).stop,3);
 assert.equal(R.extend(original,2,32,[2,46,1,101,100,1],0),null);
 
+// A later grid step can sound before the current step's swung boundary.
+const early=[4,62,1,100,100,1,-30,53],late=[3,65,1,100,100,1,59,53];
+const swung=R.stepHit(2,60,'note',1,32,early,45);
+assert.equal(R.gate(swung[0]),35);
+assert.equal(R.slide(swung[0],early,45),false);
+assert.equal(R.extend(swung,1,32,late,45,early),null);
+const beforeSwing=R.stepHit(1,60,'note',1,32,early,45);
+const tied=R.extend(beforeSwing,1,32,late,45,early);
+assert.equal(tied.stop,3);
+assert.equal(R.slide(tied.notes[0],early,45),false);
+
 // Test every swing phase, including an early note at the exact boundary.
 for(const size of [1,2])for(let swing=0;swing<=45;swing++)for(let x=0;x<12;x+=size){
   const next=[x+size,61,1,100,100,1],after=[x+2*size,62,1,100,100,1,-12,50];
