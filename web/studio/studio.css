@@ -343,6 +343,31 @@ form{display:grid;gap:14px}
  .soundRack .option{gap:5px}
 }
 
+/* Studio break browser */
+.bankOpen{background:#1f3b35;border:1px solid #3b6c60;color:var(--mint)}
+.bankModal .heading{padding-block:5px}
+.bankModal section{padding:12px 16px 0;gap:10px}
+.bankModal section>button{margin-bottom:14px}
+.bankModal section>p:last-child{padding-bottom:16px}
+.bankModes button,.bankActions button,.bankRow button{min-height:44px;padding:0 6px;gap:5px}
+.bankModes button,.bankActions button{font-size:.875rem}
+.bankRows{display:grid;gap:3px}
+.bankRow{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 62px 62px;gap:7px;align-items:center;padding:5px 6px 6px 9px;border-radius:10px;overflow:hidden}
+.bankRow b,.bankRow small{display:block;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.bankRow b{font-size:.96rem;letter-spacing:-.016em}
+.bankRow small{font-size:.775rem}
+.bankRow:nth-child(4n+3),.bankRow:nth-child(4n){background:#1a222e}
+.bankRow.picked{background:#1a3332;color:var(--mint)}
+.bankRow.picked small{color:#bdd4d4}
+#bankProgress{position:absolute;bottom:0;left:0;width:100%;height:2px;background:var(--mint);transform-origin:left;transform:scaleX(0)}
+.bankActions{background:var(--card);position:sticky;bottom:0;border-top:1px solid var(--line);display:grid;gap:8px;padding:9px 0 14px}
+.bankActions small{color:var(--ink);text-align:center}
+@media(max-width:365px){
+ .bankModal section{padding-inline:10px}
+ .bankRow{grid-template-columns:minmax(0,1fr) 51px 51px;gap:5px}
+ .bankModes button,.bankActions button{font-size:.8rem;padding:0 3px}
+}
+
 /* The editor scrolls through pad banks; live pads fire on contact. */
 .livePlayer .slicePad{touch-action:none;-webkit-touch-callout:none}
 .fileTitle{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

@@ -50,3 +50,12 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+## BRKTRK Breaks Vol. 1
+
+The Live bank uses original edits of public-domain (CC0 1.0) recordings
+by djericmark, wilhelm_tranberg, Pedro Galindo (published by esares)
+and lennartgreen. See breaks/SOURCES.md for source IDs and edits.
+The before/after preview also contains excerpts of an earlier bank
+using individual CC0 hits from Virtuosity Drums and Sonic Pi.
+See breaks/SOURCES-R2.md for their respective recording credits.

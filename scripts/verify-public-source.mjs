@@ -3,6 +3,7 @@ import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 
 const tests = [
+  "web/studio-breaks.test.cjs",
   "web/audio-lifecycle-controls-stop.test.cjs",
   "web/audio-lifecycle-failure-reason.test.cjs",
   "web/audio-lifecycle-policy.test.cjs",

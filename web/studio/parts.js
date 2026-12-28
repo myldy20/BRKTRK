@@ -25,6 +25,7 @@ function enter(id,index,tab){
 }
 function chooseEngine(replace){
   popup(replace?'Сменить инструмент':'Добавить дорожку',
+    (replace?'':btn('breaks:open',ico('wave')+'Банк брейков','bankOpen'))+
     `<div class="choices">${Object.entries(engines).map(([id,[name,desc]],i)=>
       btn('create:'+id+':'+(+replace),`<b>${name}</b><small>${desc}</small>`,'choice','','style="--c:'+palette[i%palette.length]+'"')).join('')}</div>
      <p class="hint">${replace?'Ноты и эффекты сохранятся. Смена инструмента сбрасывает тембры сцен и автоматизацию синтеза.':'Новая дорожка появится во всех сценах. Её партии пока пусты.'}</p>`);
@@ -172,6 +173,11 @@ function clipDialog(){
     modal.close();change(()=>{Studio.clip(scene(),tid).length=v;resetEditor()})
   }
 }
+// A sliced lane has one pad per step. Its selected pad can differ from
+// the note under the cursor after auditioning or paging through a bank.
+function ideaPitch(){
+  return sliced()?60+padIndex:selectedNote()?.[1]??track().base;
+}
 function legacyIdeas(){
   const sources=d.tracks.filter(t=>t.id!==tid).sort((a,b)=>(b.engine==='kit')-(a.engine==='kit'));
   popup('Идеи для такта',btn('duo',ico('wave')+' Дуэт · бас и ударные на всю сцену','on')+(current().notes.length?btn('slice:bounce',ico('wave')+' Снять такт в сэмплер'):'')+(!isKit()&&sources.length?`<h3>Подхватить ритм</h3>
@@ -179,7 +185,7 @@ function legacyIdeas(){
     ${btn('follow','Подставить ноты','primary')}
     <p class="hint">Берём удары бочки или ритм выбранного инструмента. Твои ноты остаются на месте.</p>`:'')+
     '<h3>Евклидов ритм</h3>'+slider('euclid',euclid,1,16,'Ударов')+
-    btn('euclid','Добавить на '+label(selectedNote()?.[1]??track().base))+
+    btn('euclid','Добавить на '+label(ideaPitch()))+
     '<p class="hint">Удары распределяются по такту. Нажми на другую ноту в редакторе, чтобы сменить высоту или барабан.</p>')
 }
 function tapCell(x,p){
@@ -276,12 +282,12 @@ function editAction(cmd,id,arg){
       break
     }
     case 'euclid':{
-      const p=selectedNote()?.[1]??t.base;modal.close();
+      const p=ideaPitch();modal.close();
       change(()=>{
         const c=Studio.clip(s,tid);
         for(let k=0;k<euclid;k++){
           const x=bar*32+2*Math.floor(k*16/euclid);
-          if(x<length()&&!c.notes.some(a=>a[0]===x&&a[1]===p))Studio.place(c,Studio.note(x,p));
+          if(x<length()&&!c.notes.some(a=>a[0]===x&&(c.slices||a[1]===p)))Studio.place(c,Studio.note(x,p));
         }
       });break
     }
