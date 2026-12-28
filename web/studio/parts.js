@@ -15,6 +15,7 @@ function resetEditor(keepGrid=false){
   selected=first&&first[0]%zoom===0?first.slice(0,2):null;stamp=0;
   part=first?Math.floor(first[0]%32/(8*zoom)):0;
   octave=clamp(Math.floor((first?.[1]??track().base)/12)*12,0,115);gridTop=isKit()?0:null;resetPads();
+  resetWrite();
 }
 function barMaxSafe(){return Math.min(scene().bars,barMax())}
 function enter(id,index,tab){
@@ -102,6 +103,7 @@ function editor(){
       ib('hear','speaker','Послушать ноту')+ib('trackMenu','more','Управление дорожкой')}</div>
     <div class="tabs">${[['part','Партия'],['sound','Звук'],['fx','Эффекты']].map(([id,name])=>btn('tab:'+id,name,id===panel?'on':'','','aria-pressed="'+(id===panel)+'"')).join('')}</div>
     ${current().silent?btn('silent',ico('mute',16)+' Включить в этой сцене','full danger'):''}
+    ${panel==='part'&&hasRiff()?riffModes():''}
     ${panel==='part'?(sliced()?slicePart():hasRiff()&&riff.mode?riffPanel():piano()):panel==='sound'?soundPanel():effects()}
   </section>`
 }
@@ -113,7 +115,8 @@ function editorTools(){
     ${panel==='part'&&sliced()&&current().notes.length?btn('slice:bounce',ico('wave')+' Снять такт в сэмплер','soft'):''}
     ${panel==='part'?pair(btn('copy','Копировать такт'),btn('paste','Вставить такт','','',clipboard?'':'disabled'))+
       pair(btn('duplicateBar','Повторить в конце','','Добавить копию такта в конец сцены'),btn('clear','Очистить такт','danger'))+
-      (hasRiff()&&riff.mode?'<p class="hint">Выбери пэд, затем касайся пустых шагов. Потяни удар вправо для длины. Двойное касание открывает правку.</p>':sliced()?'':'<p class="hint">Коснись пустой клетки для ввода. Нажми на ноту, чтобы изменить длину, силу, вероятность или повторы.</p>'):''}
+      (writingKeys()?'<p class="hint">Клавиша записывает ноту и ведёт на следующий шаг. Для замены нажми на занятую клетку, затем на клавишу. «Подбор» позволяет играть без записи.</p><p class="hint shortcuts">A–K и чёрные клавиши W E T Y U · Z / X меняют октаву · → пауза · = тянуть</p>':
+      hasRiff()&&riff.mode?'<p class="hint">Выбери пэд, затем касайся пустых шагов. Потяни удар вправо для длины. Двойное касание открывает правку.</p>':sliced()?'':'<p class="hint">Коснись пустой клетки для ввода. Нажми на ноту, чтобы изменить длину, силу, вероятность или повторы.</p>'):''}
     ${pair(btn('one:dup','Копия дорожки'),btn('add','+ Дорожка'))}
     <p class="hint">${panel==='part'?'Партия относится к одной сцене.':panel==='fx'?'Цепочка общая для всех сцен. Ручки с ◆ действуют только в этой сцене. Кнопка с кривой открывает автоматизацию.':sliced()?'Метки и настройки пэдов относятся только к этой сцене.':current().sound?'Отдельный тембр для этой сцены. Эффекты общие.':'Звук общий для сцен без собственного тембра.'}</p></section>`
 }
@@ -152,13 +155,12 @@ function piano(){
     ${btn('bars','Такт '+(bar+1)+' / '+count,'soft')+btn('grid',gridUnit(),'soft','Сетка '+gridUnit()+' · переключить')+
        cycleButton()+btn('ideas','Идеи','on')}
     </div>
-    ${hasRiff()?'<div class="row">'+btn('riff:open','К риффу','on grow')+btn('riff:capture','На пэд','soft','',n?'':'disabled')+'</div>':''}
     <div class="pages">${range(4/zoom).map(i=>btn('part:'+i,zoom===2?['Доли 1–2','Доли 3–4'][i]:'Доля '+(i+1),part===i?'on':'','',''+(bar*32+i*8*zoom>=length()?'disabled':''))).join('')}</div>
     <div class="scroll" id="gridScroll"><div class="line marks"><small>${isKit()?'Ритм':'Ноты'}</small>${range(8).map(i=>`<small data-x="${from+i*zoom}">${part*8+i+1}</small>`).join('')}</div>${cells}</div>
     ${t.engine==='sample'?btn('slice:open',ico('wave')+' Нарезать на слайсы','full'):''}
     ${isKit()?'':`<div class="row oct">${btn('oct:-1','− октава','soft')+btn('chord',['Нота','Квинта','Минор','Мажор'][stamp],stamp?'on':'soft')+btn('oct:1','+ октава','soft')}</div>`}
     <div class="row inspector">${n?btn('hear',ico('speaker')+' '+label(n[1]),'bare')+
-      btn('note','Сила '+n[3]+' · '+n[2]+'/32','soft','Изменить ноту')+ib('erase','bin','Удалить ноту','danger'):'<small>Нажми на клетку, чтобы поставить ноту.</small>'}</div>
+      btn('note','Сила '+n[3]+' · '+n[2]+'/32','soft','Изменить ноту')+(hasRiff()?btn('riff:capture','На пэд','soft'):'')+ib('erase','bin','Удалить ноту','danger'):'<small>Нажми на клетку, чтобы поставить ноту.</small>'}</div>
     ${btn('barloop',ico('loop')+'Повторять этот такт','full '+(mode==='bar'?'on':'soft'),'','aria-pressed="'+(mode==='bar')+'"')}
     ${current().notes.length?btn('slice:bounce',ico('wave')+' Снять такт в сэмплер','full soft'):''}
     <p class="hint">${esc(s.name)} · ${esc(sub(t))}</p>`
@@ -269,7 +271,14 @@ function editAction(cmd,id,arg){
       setMode(mode==='bar'?'loop':'bar');draw();
       if(mode==='bar')play(sid,bar);
       break;
-    case 'grid':part=Math.floor(part*zoom/(3-zoom));zoom=3-zoom;draw();break;
+    case 'grid':
+      part=Math.floor(part*zoom/(3-zoom));zoom=3-zoom;
+      if(hasRiff()&&riff.mode){
+        riff.anchor=null;
+        if(selected?.[0]%zoom)selected=null;
+        if(riff.keys&&riff.cursor<riffEnd())seekWrite(riff.cursor-riff.cursor%zoom);
+      }
+      draw();break;
     case 'oct':octave=clamp(octave+i*12,0,115);gridTop=0;draw();break;
     case 'part':selected=null;part=i;draw();break;
     case 'cell':tapCell(i,+arg);break;

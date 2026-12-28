@@ -68,7 +68,7 @@ function confirmAction(title,text,cmd,label,back=''){
 }
 function snapshot(){
   // Audio strings are immutable. History keeps references to the same PCM.
-  const {assets,...rest}=d;return {d:{...copy(rest),assets:{...assets}},tid,sid,bar};
+  const {assets,...rest}=d;return {d:{...copy(rest),assets:{...assets}},tid,sid,bar,write:writePosition()};
 }
 function history(before){
   undos.push(before);if(undos.length>48)undos.shift();redos=[];
@@ -77,7 +77,7 @@ function history(before){
 function undo(forward){
   const from=forward?redos:undos,to=forward?undos:redos;if(!from.length)return;
   const state=from.pop();to.push(snapshot());stop();
-  ({d,tid,sid,bar}=state);resetEditor();selecting=false;chosen.clear();filter='';
+  ({d,tid,sid,bar}=state);resetEditor();restoreWrite(state.write);selecting=false;chosen.clear();filter='';
   sync(true);save();draw();say(forward?'Правка возвращена':'Правка отменена');
 }
 function change(fn,assets=false){
@@ -779,6 +779,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'&&selecting){action('select');return}
   if(e.key==='Escape'&&$('#search')&&!$('#search').hidden){action('filter');return}
   if(e.target.closest?.('input,select,textarea,[contenteditable]'))return;
+  writeShortcut(e);
   if(e.code==='Space'&&!e.target.closest?.('button,a,summary')){e.preventDefault();action('play')}
   if((e.ctrlKey||e.metaKey)&&!e.altKey&&(e.code==='KeyZ'||e.code==='KeyY')){
     e.preventDefault();undo(e.shiftKey||e.code==='KeyY')

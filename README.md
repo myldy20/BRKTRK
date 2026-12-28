@@ -10,7 +10,9 @@ Choose **Брейки** in Tracks or **+ Дорожка → Банк брейк�
 
 Start with the small demo or create a blank project. Add instruments as needed, select and copy groups across scenes, or tap a part to edit notes, synthesis and effects. Studio includes six performance synths, FM-4, Prism, Steel and 303 with 85 factory patches in total, plus two-operator FM, electronic and acoustic drum models and a sample instrument. Track count has no fixed slot limit. The renderer has a 64-voice budget and device resources determine real-world capacity.
 
-Tap a pitched part to write riffs. Each pad can capture a complete strum with individual note timing. Practise rebuilding a part in a copy of the scene, or switch to the note grid to edit individual voices.
+Open a pitched part and use **Клавиши** to step through notes or chords. **Тянуть** extends a note and **Пауза →** skips a step. Tap an occupied step before retuning a whole strum. **Подбор** auditions keys without writing. On desktop, use A–K for white keys, W E T Y U for black keys, Z/X for octaves, → to skip and = to extend.
+
+Switch to **Пэды** to capture complete strums with individual string timing or practise rebuilding a part in a scene copy. **Сетка** edits individual voices. All three views share the same notes.
 
 Open **Идеи** to audition instrument-specific phrases against the current scene. Keep the rhythm, pitches or first two beats and generate a different response. The monophonic 303 uses overlapping gates for slides and velocity for accents. Try Silver, Square Bite and Warehouse with the XY pad. A coupled ladder filter, residual accent charge and pitch glide give previous 303 parts a different sound.
 

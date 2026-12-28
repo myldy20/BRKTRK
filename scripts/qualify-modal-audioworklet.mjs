@@ -68,5 +68,6 @@ try {
   if (!done) throw new Error("Modal AudioWorklet never passed");
 } finally {
   await new Promise(resolve => server.close(resolve));
-  rmSync(tmp, { recursive: true, force: true });
+  // A Chrome helper may still be flushing the profile after the browser exits.
+  rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
 }

@@ -619,7 +619,7 @@
       kitMenu.value="1";
       kitMenu.dispatchEvent(new studio.contentWindow.Event("change",{bubbles:true}));
       assert(ui.querySelector('[data-menu="p.shell"]').value==="1","Acoustic selection lost");
-      tap("page:tracks");tap("add");tap("create:steel:0");tap("riff:pad:0");tap("riff:step:0");
+      tap("page:tracks");tap("add");tap("create:steel:0");tap("riff:open");tap("riff:pad:0");tap("riff:step:0");
       assert(ui.querySelector(".riffCell.filled"),"Riff editor did not stamp a chord");
       fits('.rTop, .rTop button, .rBottom, .rBottom button');
       tap("tab:sound");
@@ -630,6 +630,7 @@
       assert(ui.querySelector('#ideaPlot rect'),"Missing generated phrase");
       tap("idea:apply");
       assert(ui.querySelector('.riffCell.filled')&&ui.querySelector('[data-do="riff:slide"]'),"303 phrase missing from editor");
+      assert(!ui.querySelector('[data-menu="riffShape"]'),"303 must stay monophonic");
       tap("page:tracks");
       const laneCount = ui.querySelectorAll(".lane").length;
       tap("add");tap("breaks:open");tap("breaks:back");
@@ -705,6 +706,74 @@
       assert(ui.querySelectorAll(".lane").length===laneCount+1,"A/B should share a sample track");
       tap("undo");
       assert(ui.querySelectorAll(".lane").length===laneCount,"Break pair undo failed");
+
+      // Exercise step entry on a new track in this disposable profile.
+      tap("add");tap("create:fm:0");
+      const cursor=()=>ui.querySelector(".riffCell.cursor")?.dataset.step;
+      const steps=()=>ui.querySelectorAll(".riffCell.filled").length;
+      const typeKey=(key,code,mods)=>keyInStudio(ui.querySelector(".writeKeys button"),key,code,mods);
+      const savedSteps=async()=>{
+        const doc=await readStudio(),id=doc.tracks.at(-1).id;
+        assert(studioApp.Studio.valid(doc),"Step entry produced an invalid project");
+        return doc.scenes.find(s=>s.clips[id]?.notes.length)?.clips[id].notes||[];
+      };
+      assert(cursor()==="0"&&ui.querySelectorAll(".writeKeys button").length===13,"Missing chromatic keyboard");
+      const layout='.riffModes, .riffModes button, .writeSetup, .writeSteps, .writeSteps button, .writeKeys, .writeKeys button, .rActions, .rActions button';
+      fits(layout);
+      tap("riff:listen");tap("riff:key:61");tap("riff:listen");
+      typeKey("ф","KeyA",{repeat:true});
+      assert(steps()===0&&cursor()==="0","Preview or key repeat wrote notes");
+      const shape=ui.querySelector('[data-menu="riffShape"]');
+      shape.value="power";shape.dispatchEvent(new studioApp.Event("change",{bubbles:true}));
+      typeKey("ф","KeyA");tap("riff:tie");tap("riff:accent");tap("riff:skip");tap("riff:key:63");
+      assert(cursor()==="8"&&steps()===2,"Step, rest or tie lost the cursor");
+      const initial=await savedSteps();
+      assert(initial.map(n=>n[0]).join()==="0,0,0,6,6,6"&&initial[0][7]>120&&initial[0][3]>=110,"Lost chord or gate");
+      tap("riff:step:4");tap("riff:key:62");tap("riff:key:64");
+      assert(cursor()==="6"&&steps()===3&&ui.querySelector('[data-do="riff:tie"]').disabled,"Overwrote following chord");
+      fits(layout);
+      tap("undo");
+      assert(cursor()==="4"&&JSON.stringify(await savedSteps())===JSON.stringify(initial),"Undo must restore document and cursor");
+      tap("redo");tap("riff:del");
+      assert(cursor()==="4"&&steps()===2,"Delete did not free the last step");
+      tap("riff:step:0");tap("riff:key:61");
+      const moved=await savedSteps();
+      assert(JSON.stringify(moved)===JSON.stringify(initial.map(n=>n.map((v,i)=>n[0]===0&&i===1?v+1:v))),
+        "Retuning must preserve individual strings and adjacent notes");
+      tap("riff:notes");
+      assert(visible('[data-do="cell:0:61"].hit'),"Step note missing from the grid");
+      fits('.inspector, .inspector button');
+      tap("riff:keys");tap("riff:key:65");
+      assert(JSON.stringify(await savedSteps())===JSON.stringify(moved),"Returning to keyboard armed overwrite");
+      tap("grid");tap("riff:step:15");tap("riff:key:62");
+      assert(cursor()==="16","1/32 entry did not advance into the second half");
+      tap("riff:step:31");tap("riff:key:60");typeKey("ы","KeyS");
+      assert(!cursor()&&ui.querySelector('[data-do="riff:tie"]').disabled,"End of part must stop entry");
+      tap("undo");assert(cursor()==="31","Undo at end of part lost the final step");
+      tap("redo");tap("riff:half:0");tap("riff:step:0");tap("riff:edit");
+      keyInStudio(ui.querySelector('dialog button'),"ы","KeyS");
+      tap("close");tap("riff:step:1");tap("riff:oct:-1");tap("riff:key:49");
+      const finished=await savedSteps();
+      assert(finished[0][1]===61&&finished[3][1]===49&&finished.at(-1)[0]===31,"Modal, octave or last-step edit failed");
+      tap("riff:edit");tap("riff:capture");
+      ui.querySelector('dialog .primary[data-do^="riff:store:"]').click();
+      const savedBank=await readStudio(),last=savedBank.tracks.at(-1);
+      assert(last.riffPads?.at(-1)?.[0][1]===49&&visible(".riffKey.armed"),"Chord capture from keys failed");
+      tap("page:tracks");tap("edit:"+last.id);
+      assert(visible(".riffKey"),"Custom pads must reopen directly");
+      tap("add");tap("create:fm:0");tap("bars");tap("length");
+      ui.querySelector("#length input").value="2";
+      ui.querySelector("#length").requestSubmit();
+      tap("riff:step:30");tap("riff:key:61");
+      assert(cursor()==="32"&&visible('[data-do="riff:tie"]:enabled'),"Tie disabled at the next bar");
+      tap("riff:tie");tap("riff:tie");
+      assert(cursor()==="36"&&(await savedSteps())[0][7]>240,"Ties must extend across bars");
+      tap("tab:sound");tap("undo");tap("tab:part");
+      assert(cursor()==="34"&&visible('[data-do="riff:tie"]:enabled'),"Undo from Sound lost the extension target");
+      tap("tab:fx");tap("redo");tap("tab:part");
+      assert(cursor()==="36"&&visible('[data-do="riff:tie"]:enabled'),"Redo from Effects lost the next write position");
+      tap("riff:notes");
+      assert(visible('[data-do="cell:30:61"].hit'),"Grid must return to the selected attack's bar");
       studio.remove();
 
       result.dataset.diagnostics = JSON.stringify({

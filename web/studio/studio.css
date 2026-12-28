@@ -476,6 +476,36 @@ dialog.duet section{gap:11px;padding:13px 16px 0;grid-template-columns:minmax(0,
  .duetRanges{gap:0}
 }
 
+/* Step entry, captured strums and single-voice editing share one clip. */
+.riffModes{display:flex;gap:4px;margin:8px 0;padding:3px;border-radius:12px;background:#0f151e}
+.riffModes button{flex:1;min-height:38px;font-size:.86rem;padding:0 4px;color:var(--dim)}
+.riffModes .on{color:var(--mint);border-radius:9px}
+.writeSetup,.writeSteps{gap:5px}
+.writeSetup button,.writeSteps button,.writeSetup select{padding:0 9px;font-size:.84rem;min-height:42px}
+.writeSetup button:has(svg){width:40px;flex:none;padding:0}
+.writeSetup b{font-size:.85rem;min-width:25px;text-align:center}
+.writeSetup select,.writeSetup small{flex:1;min-width:0;text-align:center}
+.writeSteps small{flex:1;color:var(--mint);line-height:1.25}
+.writeKeys{display:flex;position:relative;height:clamp(102px,14dvh,138px);isolation:isolate}
+.writeKeys button{border-radius:4px 4px 9px 9px;padding:0 0 7px;flex-direction:column;justify-content:end;
+ gap:3px;font-size:.82rem;white-space:nowrap;touch-action:manipulation}
+.writeKeys .white{width:12.5%;background:#e7edf4;color:#202c3f;border-color:#17202c;box-shadow:inset 0 -4px #adbacb}
+.writeKeys .black{position:absolute;width:9%;margin-left:-4.5%;height:59%;background:#121b27;color:var(--ink);
+ border-color:#080e15;box-shadow:inset 0 -4px #324052,0 2px 2px #0005;font-size:.75rem}
+.writeKeys button:disabled{opacity:1;background:#303b49;color:#7a8a9e;box-shadow:none}
+.writeKeys button:enabled:active{background:var(--mint);color:#101721}
+.writeKeys button:focus-visible{outline-offset:-4px;outline-color:#0ca574}
+.writeKeys kbd{font:600 .7rem system-ui;opacity:.7}
+@media(max-width:550px),(pointer:coarse){.writeKeys kbd,.shortcuts{display:none}}
+@media(max-width:380px){
+ .writeSetup button,.writeSteps button,.writeSetup select{padding:0 5px;font-size:.78rem}
+ .writeSetup button:has(svg){width:36px}
+ .writeKeys .black{font-size:.69rem}
+ .writeSteps small,.editor .inspector button{font-size:.76rem}
+ .editor .inspector{gap:3px}
+ .editor .inspector button{padding-inline:4px;gap:3px}
+ .editor .inspector .ico{min-width:33px}
+}
 /* One bar, two thumb-sized rows. The pad letters stay stable while editing. */
 #riffEditor{display:grid;gap:9px;grid-template-columns:minmax(0,1fr)}
 .rTop,.rActions,.rTools,.rBottom{gap:5px}
@@ -495,6 +525,10 @@ dialog.duet section{gap:11px;padding:13px 16px 0;grid-template-columns:minmax(0,
 .riffCell.ghost{background:#131b25;border:1px dashed var(--pad);color:var(--pad)}
 .riffCell.wrong{border-color:#ff8989;background:#59333d}
 .riffCell.chosen{outline:2px solid var(--ink)}
+.riffCell.cursor{outline:2px solid var(--mint);background:#1e4741}
+.riffCell.cursor small{color:var(--mint)}
+.riffCell.cursor.now{outline-color:#16c988}
+@media(max-width:380px){.riffCell strong{font-size:.72rem;white-space:nowrap}}
 .riffCell.dot:after{content:"";height:5px;width:5px;border-radius:50%;background:white;position:absolute;left:3px;top:6px}
 .riffCell.now,.riffCell.stretch{background:#f3fff7;color:#101722}
 .riffCell.now small,.riffCell.stretch small{color:#253247}
@@ -528,6 +562,16 @@ dialog.duet section{gap:11px;padding:13px 16px 0;grid-template-columns:minmax(0,
  .editor:has(#riffEditor) .top,.editor:has(#riffEditor) .tabs{margin-bottom:6px}
  .riffKey{min-height:47px;padding-block:3px}
  .riffCell{min-height:47px}
+}
+@media(max-height:710px){
+ .editor:has(.writeKeys){padding-top:5px}
+ .editor:has(.writeKeys) .tabs button{min-height:38px}
+ .editor:has(.writeKeys) .riffModes{margin:4px 0;padding-block:1px}
+ .riffModes button{min-height:34px}
+ #riffEditor:has(.writeKeys){gap:4px}
+ #riffEditor .rTop button,.writeSetup button,.writeSetup select,.writeSteps button{min-height:39px}
+ .writeKeys{height:90px}
+ .writeKeys kbd{display:none}
 }
 
 /* Preview in context. Moving notes stay visible above the apply actions. */
