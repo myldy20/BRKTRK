@@ -822,6 +822,30 @@
       assert(visible(".riffKey"),"Returning from a variation must keep the pad editor");
       tap("riff:notes");tap("bars");tap("phrase:open");tap("phrase:save");tap("undo");
       assert(visible("#gridScroll"),"Returning from a variation must keep the note grid");
+      // One edit boundary from an uncommitted bass to three live scenes.
+      tap("page:tracks");tap("add");tap("create:acid:0");tap("riff:notes");
+      assert(!ui.querySelector('[data-do="chord"]'),"The 303 grid must be monophonic");
+      tap("cell:0:40");tap("cell:0:43");
+      const acidDoc=await readStudio(),acidId=acidDoc.tracks.at(-1).id;
+      const acidNotes=sc=>sc.clips[acidId].notes;
+      assert(acidNotes(acidDoc.scenes[at]).length===1&&acidNotes(acidDoc.scenes[at])[0][1]===43,
+        "Moving a 303 note in the grid must replace the previous pitch");
+      tap("ideas");tap("idea:generate");
+      const sketch=()=>Array.from(ui.querySelectorAll('#ideaPlot rect[height="6"]'),el=>(+el.getAttribute('x')-5)/10).join();
+      const positions=sketch();
+      assert(positions.includes(','),"Generated acid part is missing");
+      tap("idea:duo");
+      assert(ui.querySelector('[data-duet="bass"]').value===acidId&&ui.querySelector('[data-duet="keep"]').value==='bass',
+        "Duo must pick the proposed 303 as its held part");
+      tap("duo:ideas");assert(sketch()===positions,"Returning from Duo lost the idea");
+      tap("idea:other");tap("backIdeas");assert(sketch()===positions,"Returning from bar tools lost the idea");
+      tap("idea:duo");tap("duo:stage");
+      const stagedDoc=await readStudio();
+      assert(studioApp.Studio.valid(stagedDoc)&&stagedDoc.scenes.length===acidDoc.scenes.length+3&&
+        JSON.stringify(stagedDoc.scenes[at])===JSON.stringify(acidDoc.scenes[at])&&
+        stagedDoc.scenes.slice(at+1,at+4).every(sc=>acidNotes(sc).map(n=>n[0]).join()===positions),
+        "Staging must keep the proposed 303 in all three scenes and the original in its source");
+      tap("undo");assert(JSON.stringify(await readStudio())===JSON.stringify(acidDoc),"Undo did not restore the complete project");
       studio.remove();
 
       result.dataset.diagnostics = JSON.stringify({

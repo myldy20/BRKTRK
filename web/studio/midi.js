@@ -208,10 +208,14 @@ globalThis.StudioMidi = (()=>{
           if(x>=cycle||x+j>=beats)continue;
           const swing=((x+j)&2)?Math.round(1.2*(t.swing<0?d.swing:t.swing)):0;
           for(let r=0;r<repeat;r++){
-            const a=Math.max(0,start+(x+j)*unit+shift+swing+Math.round(r*gate/repeat));
+            // As in the renderer, clip step zero has no pre-roll, even
+            // on the second cycle or at a later scene marker.
+            const offset=x?shift:Math.max(0,shift);
+            const a=start+(x+j)*unit+offset+swing+Math.round(r*gate/repeat);
             if(a>=start+beats*unit)continue;
             add(a,[144|ch,p,vel],2);
-            add(a+Math.max(1,Math.round(gate/repeat)),[128|ch,p,0],1);
+            // A trailing gate must not add a phantom bar on re-import.
+            add(Math.min(start+beats*unit,a+Math.max(1,Math.round(gate/repeat))),[128|ch,p,0],1);
           }
         }
         start+=beats*unit;

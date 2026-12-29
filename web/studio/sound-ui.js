@@ -101,7 +101,7 @@ function soundPanel(){
   const scope=btn('soundScope',current().sound?'◆ Эта сцена':'Общий звук',
     current().sound?'soft on':'soft','Звук для сцены · '+scene().name);
   return `<div class="rack soundRack"><div class="row"><h2>${esc(engines[id][0])}</h2>
-    ${scope}${btn('engine','Сменить','soft')}</div>
+    ${scope}${btn('engine','Сменить','soft','Сменить инструмент во всех сценах')}</div>
     ${body}${btn('hear',ico('speaker')+'Послушать','primary')}</div>`;
 }
 

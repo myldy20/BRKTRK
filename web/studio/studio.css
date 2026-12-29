@@ -771,3 +771,18 @@ dialog.phraseModal section{grid-template-columns:minmax(0,1fr);gap:11px;padding:
  .phraseSteps button{min-height:44px}
  .phraseHint{min-height:0}
 }
+/* Show playback scope where it can otherwise be mistaken for a mute. */
+.soloStatus{background:#2e2a24;border:1px solid #574936;padding:4px 8px 4px 13px;margin-bottom:8px;border-radius:12px}
+.soloStatus small{color:#ffce90;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.soloStatus button{flex:none;color:#ffce90}
+.duetOrigin,.scopeHint,.liveHint{display:block;overflow-wrap:anywhere;line-height:1.4}
+.duetOrigin{color:var(--mint)}
+.scopeHint,.liveHint{margin:8px 0}
+@media(max-width:380px){
+ .mixerRow .row button.soft,.mixerRow .row button.on{padding-inline:6px;font-size:.82rem}
+ .mixerRow .bare.grow{font-size:.87rem}
+ .strip [data-do=loop]{max-width:78px;line-height:1.05}
+ .duetPlayer button{font-size:.77rem;min-width:0;padding-inline:3px}
+}
+
+.ideaContext label:first-child{grid-column:1 / -1}

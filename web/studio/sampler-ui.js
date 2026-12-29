@@ -296,7 +296,7 @@ function slicePart(){
     ${pair(btn('ideas','Идеи','on'),btn('slice:ideas','Переставить'))}
     ${Duo.drumSource(scene(),track())?pair(btn('duo','Бас под брейк','on'),btn('slice:sound','Настроить слайс','soft')):
       btn('slice:sound','Настроить слайс','soft')}
-    <div class="row"><small>${esc(scene().name)} · ${m.pads.length} слайсов</small>${btn('barloop',ico('loop',16)+' Такт',mode==='bar'?'on':'soft')}</div>
+    <div class="row"><small>${esc(scene().name)} · ${m.pads.length} слайсов</small>${btn('barloop',ico('loop',16)+' Такт',mode==='bar'?'on':'soft','Повторять этот такт','aria-pressed="'+(mode==='bar')+'"')}</div>
     </div>`;
 }
 function selectStep(x,follow=true){
