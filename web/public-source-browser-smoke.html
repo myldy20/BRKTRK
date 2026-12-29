@@ -490,6 +490,49 @@
         for(const el of nodes)if(el.clientWidth)assert(el.scrollWidth<=el.clientWidth+1,
           "Overflow "+sel+" at "+width+" · "+el.textContent.slice(0,38));
       };
+      const studioApp=studio.contentWindow;
+      const readStudio=async()=>{
+        const read=req=>new Promise((resolve,reject)=>{
+          req.onsuccess=()=>resolve(req.result);
+          req.onerror=()=>reject(req.error);
+        });
+        const db=await read(studioApp.indexedDB.open("brktrk-studio-1"));
+        try{
+          const doc=await read(db.transaction("project").objectStore("project").get("current"));
+          return doc&&studioApp.JSON.parse(JSON.stringify(doc));
+        }finally{db.close()}
+      };
+      const songMode=()=>ui.querySelector('[data-do="loop"]').getAttribute('aria-pressed')==='false';
+      assert(ui.querySelector('.brand strong').textContent==='Сухой контакт'&&songMode(),"Missing first song");
+      tap("project");tap("example");
+      assert(ui.querySelectorAll('.songRow').length===7,"Incomplete demo list");
+      fits('dialog, .songRow, .songPlay');
+      const audition=async id=>{
+        tap('demo:listen:'+id);
+        const label=ui.querySelector('[data-do="demo:listen:'+id+'"] small');
+        for(let i=0;i<120&&!label.textContent.includes(' / ');i++)await wait(40);
+        assert(label.textContent.includes(' / '),'No demo clock for '+id);
+      };
+      tap('demo:listen:traffic');
+      await audition('lift');
+      await audition('traffic');
+      tap('demo:pick:traffic');tap('example');
+      assert(!await readStudio(),"Audition or cancel overwrote the draft");
+      const openDemo=async id=>{
+        tap('demo:pick:'+id);tap('demo:open:'+id);
+        for(let i=0;i<120&&ui.querySelector('dialog[open]');i++)await wait(40);
+        assert(!ui.querySelector('dialog[open]'),'Cannot open demo '+id);
+        return readStudio();
+      };
+      const demoSong=await openDemo('traffic');
+      assert(songMode()&&demoSong.name==='Встречная'&&Object.keys(demoSong.assets).length===1&&
+        studioApp.Studio.valid(demoSong),"Missing break or song mode");
+      tap('undo');
+      assert((await readStudio()).name==='Сухой контакт'&&songMode(),"Demo undo failed");
+      tap('project');tap('example');
+      assert((await openDemo('groove')).name==='Первый грув'&&!songMode(),"Missing tutorial loop");
+      tap('project');tap('example');await audition('king');tap('close');await wait(80);
+      assert((await readStudio()).name==='Первый грув'&&!songMode(),"Preview changed the project");
       tap("page:mix");tap("filter");
       const find=ui.querySelector('#filter');
       find.value="808";
@@ -650,18 +693,6 @@
       fits('.barhead, .barhead button, .slicePart .pair button');
       // Check the actual autosave, including the paths that used to produce
       // an unreadable sliced clip or reuse the previous track's pad index.
-      const studioApp=studio.contentWindow;
-      const readStudio=async()=>{
-        const read=req=>new Promise((resolve,reject)=>{
-          req.onsuccess=()=>resolve(req.result);
-          req.onerror=()=>reject(req.error);
-        });
-        const db=await read(studioApp.indexedDB.open("brktrk-studio-1"));
-        try{
-          const doc=await read(db.transaction("project").objectStore("project").get("current"));
-          return studioApp.JSON.parse(JSON.stringify(doc));
-        }finally{db.close()}
-      };
       const pairDoc=await readStudio();
       const bankId=pairDoc.tracks.at(-1).id;
       const imported=pairDoc.scenes.find(s=>s.clips[bankId]?.slices);
@@ -878,6 +909,14 @@
       assert(ui.querySelector(".pinStep.held"),"Undo discarded pin");
       tap("close");tap("redo");
       assert(JSON.stringify(await readStudio())===JSON.stringify(songDoc),"Redo changed arrangement");
+      // A direct link must also respect an existing saved song.
+      // Change the query as well as the fragment to force a new document.
+      studio.src="./studio.html?restore=1#demos";
+      for(let i=0;i<160&&!studio.contentDocument?.querySelector(".songRow");i++)await wait(50);
+      const restored=studio.contentDocument;
+      assert(restored.querySelector(".songRow"),"Demo catalogue deep link did not open");
+      assert(restored.querySelector(".brand strong").textContent===songDoc.name,
+        "Deep link replaced the saved project");
       studio.remove();
 
       result.dataset.diagnostics = JSON.stringify({
