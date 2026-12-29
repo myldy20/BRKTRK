@@ -124,6 +124,26 @@ async function run(){
           if(Math.abs(R.at(n,swing<0?d.swing:swing)-R.at([n[0],0,0,0,0,0,h.dt],t.swing))>1)row.drift++}
       }
     }
+    // The two players use the same swing for this timing comparison.
+    // Count the earliest attack of a strum once. No judgement about the
+    // musical quality of a take is implied by agreement with a guide.
+    const voice=S.add(d,'fm');voice.swing=t.swing;
+    row.beats={};const hits=D.drumPulses(d,s,t.id);
+    row.oddSource=hits.reduce((z,h)=>z+[...h.keys()].filter(x=>x%2).length,0);
+    for(const feel of ['grid','source']){
+      const r=row.beats[feel]={takes:0,attacks:0,odd:0,shared:0,aligned:0};
+      for(const role of ['lead','chip','keys','riff','acid','reply'])for(let variant=1;variant<=16;variant++){
+        const take=I.compose(d,s,voice,{...I.defaults(d,s,voice),source:t.id,role,variant,feel});
+        check(take,row.loop+' '+role+' '+feel);r.takes++;
+        for(const [x,g] of R.attacks(take.part)){
+          r.attacks++;r.odd+=x%2;
+          const h=hits[x>>5].get(x%32);
+          if(!h)continue;
+          r.shared++;
+          if(Math.abs(Math.min(...g.map(n=>n[6]||0))-h.dt)<=1)r.aligned++;
+        }
+      }
+    }
     stats.bank.push(row);
   }
   // Counts of different scores are summed within each key. A change of

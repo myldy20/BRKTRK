@@ -49,6 +49,7 @@ function fxSlider(key,meta,lanes){
 }
 function effects(){
   const t=track(),units=FX.units(t),defs=FX.targets(t,scene()),lanes=current().lanes||{};
+  const sampler=byId(t.source)?.engine==='sample';
   const laneCount=Object.keys(lanes).length;
   const control=key=>fxSlider(key,defs.get(key),lanes);
   const items=units.map((u,i)=>{
@@ -83,12 +84,15 @@ function effects(){
     ${control('gain')+control('pan')+control('echo')+control('room')}
     <div class="row fxHeading"><h3>Сайдчейн</h3>${t.source?btn('fxPump','Под ритм','soft'):''}</div>
     ${option('source',t.source||'','Источник',[['','Нет'],...d.tracks.filter(x=>x!==t).map(x=>[x.id,x.name])])}
+    ${sampler?option('duckKick',t.duckKick?'kick':'all','Запуск',[
+      ['all','Все слайсы'],['kick','Только бочка']]):''}
     ${t.source?option('duckMode',t.duckMode||'fixed','Режим',[
       ['fixed','Фиксированный'],['auto','Авто · весь сигнал'],['low','Авто · низ до 160 Гц']])+
       control('duck')+control('release')+
       '<div class="reduction"><small>Ослабление</small><progress id="reduction" max="1" value="0"></progress><output id="reductionDb">0 дБ</output></div>'+
       (t.duckMode==='auto'||t.duckMode==='low'?'<p class="hint">Тихие удары приглушают слабее, частые сокращают возврат. Ручка задаёт его максимум.</p>':''):''}
-    <p class="hint">Установка запускает сайдчейн бочкой. У сэмплера срабатывает каждый слайс, у синтезатора каждая нота. Заглушенный источник тоже работает.</p>
+    <p class="hint">${sampler&&t.duckKick?'Бочку определяют те же метки, что и для баса. В сценах без нарезки приглушения нет.':
+      'Установка запускает сайдчейн бочкой. У сэмплера и синтезатора срабатывает каждая нота.'} Заглушенный источник тоже работает.</p>
     </div>`
 }
 function paintReduction(v){

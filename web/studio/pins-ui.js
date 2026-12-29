@@ -70,11 +70,12 @@ function pinAction(id,arg){
       if(duet){
         // Keep the take we just liked. The other arrangements must now
         // listen to that player, even if we auditioned them before.
+        m.pinRevision=(m.pinRevision||0)+1;
         const heard=m.cache[m.o.slot];
-        m.cache=[];
+        m.cache=[];m.history=[];
         if(!m.before)m.cache[m.o.slot]=heard;
         duetBuild();
-      }else if(m.draft){ideaPinned();if(m.on)ideaLoad()}
+      }else if(m.draft){m.stale=false;ideaPinned();if(m.on)ideaLoad()}
     }
   }
   if(duet)duetView();else ideaView();

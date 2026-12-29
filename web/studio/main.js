@@ -43,6 +43,7 @@ const pitch=x=>['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'][
 let d=Studio.demo(),sid=d.scenes[0].id,tid=d.tracks[0].id,bar=0,page='tracks',panel='part';
 let editorFrom='tracks',returnScroll=0;
 let selecting=false,filter='',chosen=new Set(),solo=new Set(),clipboard=null;
+let rehearsal=null;
 let undos=[],redos=[],db,revision=0,serial=0,saved=false,dirty=false,noticeId,loadingFile=false,locked=false;
 let playing=false,starting=null,mode='loop',quant='bar',click=false,queued=null,step=-1;
 let ctx,node,fallback,ticket=0,initializing,assetCache=new Map();
@@ -71,19 +72,22 @@ function snapshot(){
   const {assets,...rest}=d;return {d:{...copy(rest),assets:{...assets}},tid,sid,bar,write:writePosition()};
 }
 function history(before){
+  rehearsal=null;
   undos.push(before);if(undos.length>48)undos.shift();redos=[];
   const redo=$('#head [data-do="redo"]');if(redo)redo.disabled=true;
 }
 function undo(forward){
   const from=forward?redos:undos,to=forward?undos:redos;if(!from.length)return;
-  const state=from.pop();to.push(snapshot());stop();
+  const state=from.pop(),inverse=snapshot();to.push(inverse);stop();
+  if(state.mode){inverse.mode=mode;setMode(state.mode)}
   ({d,tid,sid,bar}=state);resetEditor();restoreWrite(state.write);selecting=false;chosen.clear();filter='';
   sync(true);save();draw();say(forward?'Правка возвращена':'Правка отменена');
 }
 function change(fn,assets=false){
-  const old=snapshot();
+  const old=snapshot(),previous=mode;
   try{fn()}catch(error){({d,tid,sid,bar}=old);say(error.message);return}
-  history(old);sync(assets);save();draw();
+  if(previous!==mode)old.mode=previous;
+  history(old);sync(assets);save();draw();return old;
 }
 function storageStatus(){
   const el=$('#storageStatus'),warning=$('#storageWarning');
@@ -536,7 +540,8 @@ function paint(){
 function draw(){
   if(padGesture)finishPad();
   header();dock();
-  $('#work').innerHTML=soloStatus()+(page==='tracks'?arrange():page==='mix'?mixView():page==='edit'?editor():sceneView(page==='live'));
+  const resume=rehearsal?.state.d===d&&rehearsal.state.sid===sid&&!selecting&&page!=='edit';
+  $('#work').innerHTML=(resume?btn('duo:recall','Продолжить подбор · вернуть варианты','soft full'):'')+soloStatus()+(page==='tracks'?arrange():page==='mix'?mixView():page==='edit'?editor():sceneView(page==='live'));
   $('#side').innerHTML=page==='edit'?editorTools():shortcuts();
   if(node||fallback)send({type:'watch',id:page==='edit'&&(panel==='fx'||sliced())?tid:page==='live'?livePlayer?.id:null});
   if($('#lanes'))drawList();else bindReadouts();

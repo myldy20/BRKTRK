@@ -5,8 +5,16 @@
 globalThis.StudioAudio = (() => {
   const maxVoices=64, pi2=Math.PI*2;
   function prepare(d){
+    const triggers=new Set(d.tracks.filter(t=>t.duckKick&&t.source).map(t=>t.source));
+    const breaks=d.tracks.filter(t=>triggers.has(t.id)&&t.engine==='sample');
+    // The worklet only looks up the current pad. A live reverse switch
+    // can change its first attack, so prepare both directions here.
+    const kickPads=s=>Object.fromEntries(breaks.filter(t=>s.clips[t.id]?.slices).map(t=>{
+      const map=s.clips[t.id].slices,asset=d.assets[t.asset];
+      return [t.id,[false,true].map(back=>StudioSlices.classify(asset,map,back).map(h=>h.role==='kick'))];
+    }));
     return {master:d.master,bpm:d.bpm,swing:d.swing,tracks:d.tracks,scenes:d.scenes.map(s=>({
-      id:s.id,bars:s.bars,
+      id:s.id,bars:s.bars,kickPads:kickPads(s),
       slices:Object.fromEntries(Object.entries(s.clips).filter(([,c])=>c.slices).map(([id,c])=>[id,c.slices])),
       silent:new Set(Object.keys(s.clips).filter(id=>s.clips[id].silent)),
       patches:Object.fromEntries(Object.entries(s.clips).filter(([,c])=>c.sound).map(([id,c])=>[id,c.sound.params])),
@@ -41,10 +49,15 @@ globalThis.StudioAudio = (() => {
     tag(36,'data');long(40,dataBytes);
     return new Blob([header,...blocks],{type:'audio/wav'});
   }
+  function trigger(clock,frame,strength){
+    if(clock.last===frame)clock.strength=Math.max(clock.strength,strength);
+    else{clock.gap=frame-clock.last;clock.last=frame;clock.strength=strength}
+  }
   class Channel {
     constructor(t,sr){
       this.sr=sr;this.gain=this.tail=this.l=this.r=0;
       this.acid=null;this.stroke=0;this.last=-1e10;this.gap=Infinity;this.strength=1;
+      this.kicks={last:-1e10,gap:Infinity,strength:1};
       this.subL=this.subR=0;this.band=t.duckMode==='low'?1:0;
       this.reduction=this.minGain=1;this.pool=[];this.t=t;this.strip=new StudioStrip(t,sr);
       this.params={...t.params};
@@ -134,7 +147,8 @@ globalThis.StudioAudio = (() => {
     }
     mix(){
       for(const [id,c] of this.channels){
-        c.source=this.channels.get(c.t.source);
+        const src=this.channels.get(c.t.source);
+        c.source=c.t.duckKick&&src?.t.engine==='sample'?src.kicks:src;
         c.enabled=(this.solo.size?this.solo.has(id):!c.t.mute)&&!this.scene?.silent.has(id);
       }
     }
@@ -350,6 +364,7 @@ globalThis.StudioAudio = (() => {
       this.echo.fill(0);this.roomL.fill(0);this.roomR.fill(0);this.metro=0;
       this.resetMotion();
       for(const c of this.channels.values()){
+        c.kicks.last=-1e10;c.kicks.gap=Infinity;
         c.acid=null;c.when=undefined;c.last=-1e10;c.gap=Infinity;c.minGain=c.reduction=1;c.subL=c.subR=0;
       }
       for(const c of this.active)c.strip.clear();
@@ -427,8 +442,9 @@ globalThis.StudioAudio = (() => {
       if(!hear&&(t.engine!=='kit'||pitch===36||pitch===35)){
         // Chords count as one trigger. Remember only the loudest simultaneous
         // note and the interval between distinct attacks, including ratchets.
-        if(c.last===this.frames)c.strength=Math.max(c.strength,n[3]/127);
-        else{c.gap=this.frames-c.last;c.last=this.frames;c.strength=n[3]/127}
+        trigger(c,this.frames,n[3]/127);
+        if(t.engine==='sample'&&this.scene.kickPads?.[t.id]?.[+(p.reverse>.5)]?.[pitch-60]&&
+           this.scene.slices[t.id].pads[pitch-60].level)trigger(c.kicks,this.frames,n[3]/127);
       }
       if(!hear&&!c.enabled)return;
       if(t.engine==='acid'){

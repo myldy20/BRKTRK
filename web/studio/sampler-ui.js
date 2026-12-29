@@ -252,7 +252,7 @@ function samplerSound(t,knob){
     <div class="row"><small>${esc(scene().name)} · ${m.bars} т.</small>${btn('slice:open','Метки · '+m.pads.length,'soft','Изменить нарезку')}</div>
     ${waveform(pcm,m.cuts,i)+padBank(m,i)}
     <div class="row"><b>${sliceTitle(i)}</b>${btn('slice:reverse','↶ Реверс',piece.reverse?'on':'soft')}</div>
-    ${option('sliceRole',piece.role??'auto','Роль для баса',roleChoices)}
+    ${option('sliceRole',piece.role??'auto','Роль удара',roleChoices)}
     ${slider('cut.tune',piece.tune,-24,24,'Высота',tid,1,piece.tune+' ст.')+slider('cut.level',piece.level,0,150,'Уровень',tid,1,piece.level+'%')}
     ${pair(btn('slice:sync','В темп',m.sync?'on':''),btn('slice:choke','Обрыв хвоста',m.choke?'on':''))}
     <small>${m.sync?'Скорость зависит от BPM.':'Высота не зависит от BPM.'} Изменения только для этой сцены.</small>

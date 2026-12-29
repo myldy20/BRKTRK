@@ -424,7 +424,8 @@ document.addEventListener('change',e=>{
       else if(Object.hasOwn(StudioSlices.roles,v))pad.role=v;
     }
     if(key==='duckMode')t.duckMode=v;
-    if(key==='source'){t.source=v||null;if(v&&!t.duck)t.duck=50}
+    if(key==='duckKick')t.duckKick=v==='kick';
+    if(key==='source'){delete t.duckKick;t.source=v||null;if(v&&!t.duck)t.duck=50}
     if(key.startsWith('p.')){
       const k=key.slice(2),p=Studio.parameters(t.engine).find(a=>a.id===k);
       patchNow().params[k]=+v/(p.values.length-1);
