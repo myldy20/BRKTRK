@@ -54,12 +54,19 @@ function resetWrite(){
   riff.armed=false;
 }
 function writePosition(){
-  if(!hasWritePosition())return;
-  const {cursor,armed}=riff;
-  return {cursor,armed,selected,part,zoom};
+  if(page!=='edit'||!riff||riff.tid!==tid||riff.sid!==sid||riff.engine!==track()?.engine)return;
+  const {cursor,armed,mode,keys,root,shape,pad}=riff;
+  return {cursor,armed,selected,part,zoom,octave,mode,keys,root,shape,pad};
 }
 function restoreWrite(pos){
-  if(!pos||!hasWritePosition())return;
+  if(!pos||page!=='edit'||!hasRiff())return;
+  // Returning to a different scene rebuilds the instrument editor. Keep
+  // its input mode and octave even when this track has a custom pad bank.
+  if(riff?.tid!==tid||riff?.sid!==sid||riff?.engine!==track().engine){
+    startRiff();
+    const {mode,keys,root,shape,pad}=pos;
+    Object.assign(riff,{mode,keys,root,shape,pad});octave=pos.octave;
+  }else if(!pos.mode||!pos.keys||!hasWritePosition())return;
   ({selected,part,zoom}=pos);
   riff.cursor=pos.cursor;riff.armed=pos.armed;riff.range=false;
 }
@@ -236,8 +243,9 @@ function riffPanel(){
   const hint=state.keys?(state.listen?'Играй, чтобы подобрать ноты':state.cursor>=riffEnd()?'Выбери шаг в такте':'Нажми клавишу, чтобы записать ноту'):same.length?letter(state.pad)+' → шаги '+same.map(([x])=>x%32/z+1).join(', '):
     suggested>=0?'Выбери пэд '+letter(suggested):'Выбери пэд и нажми на шаг';
   return '<div id="riffEditor">'+
-    '<div class="row rTop">'+ib('riff:prev','left','Предыдущий такт')+
-    btn('bars',(bar+1)+' / '+barMaxSafe(),'bare','Выбрать такт')+ib('riff:next','right','Следующий такт')+
+    '<div class="row rTop">'+(barMaxSafe()===1?btn('bars','Такт 1'+ico('down',14),'bare','Такты и длина сцены'):
+    ib('riff:prev','left','Предыдущий такт')+
+    btn('bars',(bar+1)+'/'+barMaxSafe(),'bare','Выбрать такт · '+(bar+1)+' из '+barMaxSafe())+ib('riff:next','right','Следующий такт'))+phraseButton()+
     btn('ideas','Идеи','primary grow')+btn('duo','Бас и ударные','on')+'</div>'+
     (z===1?pair(...[0,1].map(i=>btn('riff:half:'+i,i?'Доли 3–4':'Доли 1–2',offset%32===16*i?'on':'soft','',''+(bar*32+i*16>=riffEnd()?'disabled':'')))):'')+
     '<div class="riffGrid">'+cells+'</div>'+

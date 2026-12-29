@@ -161,9 +161,9 @@ globalThis.Studio = (() => {
   function copyBar(scene,t,bar){
     return read(scene,t).notes.filter(n=>Math.floor(n[0]/32)===bar).map(([x,...rest])=>[x%32,...rest]);
   }
-  function putBar(s,id,bar,notes){
-    const c=clip(s,id);c.notes=c.notes.filter(n=>Math.floor(n[0]/32)!==bar);
-    for(const [x,...rest] of notes)c.notes.push([bar*32+x,...rest]);
+  function putBar(s,id,bar,notes,end=Infinity){
+    const c=clip(s,id);c.notes=c.notes.filter(n=>Math.floor(n[0]/32)!==bar||n[0]>=end);
+    for(const [x,...rest] of notes)if(bar*32+x<end)c.notes.push([bar*32+x,...rest]);
     c.notes.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
   }
   function follow(d,s,id,from,bar){
