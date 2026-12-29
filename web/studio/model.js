@@ -163,7 +163,10 @@ globalThis.Studio = (() => {
   function remove(d,ids){
     d.tracks=d.tracks.filter(t=>!ids.has(t.id));
     for(const t of d.tracks)if(ids.has(t.source)){t.source=null;t.duck=0}
-    for(const s of d.scenes)for(const id of ids)delete s.clips[id];
+    for(const s of d.scenes){
+      for(const id of ids)delete s.clips[id];
+      if(s.motif&&ids.has(s.motif.track))delete s.motif;
+    }
     prune(d);
   }
   function changeBars(s,bars){
@@ -284,6 +287,19 @@ globalThis.Studio = (() => {
     for(const t of d.tracks)if(t.source!==null&&(!isTrack(t.source)||t.source===t.id))return false;
     for(const s of d.scenes){
       if(!obj(s)||!take(s.id,'s')||!title(s.name)||!int(s.bars,1,64)||!obj(s.clips))return false;
+      // A motif is a frozen bar, not a live reference to another scene.
+      // Legacy projects have no motif. Its source scene can be removed.
+      if(s.motif!==undefined){
+        const m=s.motif;
+        if(!obj(m)||!isTrack(m.track)||!title(m.name)||!int(m.bar,0,63)||
+           m.take!==undefined&&!title(m.take)||
+           !Array.isArray(m.notes)||!m.notes.length||m.notes.length>32*128)return false;
+        const seen=new Set();
+        for(const n of m.notes){
+          if(badEvent(n)||n[0]>=32||!n[4]||seen.has(n[0]*128+n[1]))return false;
+          seen.add(n[0]*128+n[1]);
+        }
+      }
       for(const [id,c] of Object.entries(s.clips)){
         if(!isTrack(id)||!obj(c)||!int(c.length,0,2048)||!Array.isArray(c.notes)||!StudioFX.validLanes(tracks.get(id),c.lanes))return false;
         if(c.silent!==undefined&&typeof c.silent!=='boolean')return false;

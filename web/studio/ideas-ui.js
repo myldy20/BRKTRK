@@ -36,7 +36,8 @@ function ideaPlot(){
   let guide;
   if(source){
     const drums=source.engine==='kit'||m.o.role==='bass'&&Duo.drumSource(scene(),source);
-    const rows=drums?Duo.drumPulses(d,scene(),source.id,Duo.kick):Duo.pulses(scene(),source.id);
+    const rows=drums?Duo.drumPulses(d,scene(),source.id,Duo.kick):Duo.drumSource(scene(),source)?
+      Duo.drumPulses(d,scene(),source.id):Duo.pulses(scene(),source.id);
     guide=rows[m.view];
   }
   const refs=guide?[...guide.keys()].map(i=>'<rect x="'+(5+10*i)+'" y="68" rx="1.5" width="6" height="4" fill="#7892ba"/>').join(''):'';
@@ -94,11 +95,12 @@ function ideaView(){
     (m.pinOpen?pinGrid(m):'')+
     (r?'<div class="ideaCommit">'+(copyLabel?btn('idea:copy',copyLabel,'soft','Создать копию сцены',canApply?'':'disabled'):'')+
        btn('idea:apply','В эту сцену','grow','Изменить выбранную партию в этой сцене',canApply?'':'disabled')+'</div>':'')+
-    '<small class="ideaHelp">'+esc(descriptions[o.role])+(o.scope==='tail'?' Меняем последнюю долю.':'')+
+    '<small class="ideaHelp" role="status">'+(m.stale?'Нового рисунка не нашлось. Попробуй снять закрепления или выбрать фрагмент длиннее.':esc(descriptions[o.role]))+(o.scope==='tail'?' Меняем последнюю долю.':'')+
     (r&&m.before?'<br>Чтобы принять вариант, нажми «Стало».':'')+
     (t.mute?'<br>Дорожка выключена. Для проверки нажми «Соло».':'')+'</small>'+
     '<details id="ideaSettings" '+(m.expanded?'open':'')+'><summary>Настроить'+(context?' · '+context:'')+'</summary>'+
     '<div class="ideaOptions ideaContext">'+options+'</div>'+
+    (!['bass','kit'].includes(o.role)?ideaMenu('feel','Ритм',[['source','По опоре · до 1/32'],['grid','По сетке · 1/16']]):'')+
     (['kit','bass'].includes(o.role)?ideaMenu('style','Грув',[['break','Брейк'],['drive','Драйв'],['half','Полтемпа']]):'')+
     ctrl('density','Плотность')+(!['pad','arp','chop','hits'].includes(o.role)?ctrl('movement',['bass','kit'].includes(o.role)?'Диалог':'Движение'):'')+'</details>'+
     pair(btn('idea:duo',canApply?'Дуэт с вариантом':'Бас и ударные','soft'),btn('idea:other','Ритм такта','soft')));
@@ -165,16 +167,22 @@ function ideaPinned(){
 function newIdea(refresh=false){
   const m=idea;
   const locked=m.o.lock&&m.locked?m.locked:[];
-  const previous=m.draft?.part||current().notes;
+  const [from,to]=Ideas.bounds(scene(),track(),m.o);
+  const key=v=>Pins.figure(Pins.merge(v.part,m.pins,isKit(),from,to),from,to);
+  const seen=new Set([Pins.figure(current().notes,from,to)]);
+  if(!refresh)for(const {draft} of m.history){
+    if(draft.from===from&&draft.to===to)seen.add(key(draft));
+  }
   let draft;
-  // Reject an identical figure even if velocity or gate alone changed.
-  // A single hit or a fixed one-note phrase may have no alternative.
+  const initial=m.o.variant;
+  m.stale=false;
   for(let attempt=0;attempt<5;attempt++){
     if(!refresh)m.o.variant=++ideaSerial;
     draft=Ideas.compose(d,scene(),track(),m.o,locked);
-    if(refresh||previous.length!==draft.part.length||
-       previous.some(([x,p],i)=>x!==draft.part[i][0]||p!==draft.part[i][1]))break;
+    if(refresh||!seen.has(key(draft)))break;
+    if(attempt===4)m.stale=true;
   }
+  if(m.stale&&m.draft){m.o.variant=initial;return}
   const row={draft,o:{...m.o},locked};
   m.history.length=m.index+1;
   if(refresh&&m.index>=0)m.history[m.index]=row;
@@ -202,7 +210,7 @@ function ideaAction(id){
     const old=m.o.scope;
     m.index=clamp(m.index+(id==='next'?1:-1),0,m.history.length-1);
     const row=m.history[m.index];
-    m.o={...row.o};m.locked=row.locked;m.before=false;m.view=row.draft.from>>5;ideaPinned();
+    m.stale=false;m.o={...row.o};m.locked=row.locked;m.before=false;m.view=row.draft.from>>5;ideaPinned();
     if(old!==m.o.scope&&m.on)return ideaListen();
   }
   if(id==='before'||id==='after')m.before=id==='before';
@@ -212,7 +220,7 @@ function ideaAction(id){
 }
 modal.addEventListener('change',e=>{
   const el=e.target,key=el.dataset.idea,m=idea;if(!m||!key)return;
-  const o=m.o;m.expanded=$('#ideaSettings').open;
+  m.stale=false;const o=m.o;m.expanded=$('#ideaSettings').open;
   o[key]=['key','density','movement'].includes(key)?+el.value:el.value;
   if(key==='role'&&o.source&&!Ideas.canGuide(scene(),byId(o.source),o.role))o.source='';
   if(key==='lock')m.locked=m.draft?.part||current().notes;

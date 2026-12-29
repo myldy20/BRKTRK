@@ -128,5 +128,32 @@ globalThis.StudioBand=(()=>{
       return tail;
     });
   }
-  return {presets,settings,label,compose,withPins,stage};
+  // Per-slot history. The first take may predate a pin change, so retain
+  // the actual take rather than recomputing it with different constraints.
+  function figure(v,o,pins){
+    const {scene,ids}=withPins(v.draft,o,pins);
+    return ['kit','bass'].filter(k=>k!==o.keep).map(k=>
+      P.figure(scene.clips[ids[k]].notes,0,scene.bars*32)).join('\0');
+  }
+  function history(v,o,pins){
+    return {items:[{v,variant:o.variant,key:figure(v,o,pins)}],index:0,stale:false,seed:o.variant};
+  }
+  function move(d,s,o,pins,h,delta){
+    const index=Math.max(0,h.index+delta);
+    h.stale=false;
+    if(index<h.items.length){h.index=index;return h.items[index]}
+    const tries=S.clamp(Math.floor(16/s.bars),1,4);
+    for(let j=0;j<tries;j++){
+      const variant=++h.seed,v=compose(d,s,{...o,variant},pins),key=figure(v,o,pins);
+      if(h.items.some(item=>item.key===key))continue;
+      const item={v,variant,key};
+      h.items.push(item);
+      if(h.items.length>24)h.items.shift();
+      h.index=h.items.length-1;
+      return item;
+    }
+    h.stale=true;
+    return h.items[h.index];
+  }
+  return {presets,settings,label,compose,withPins,stage,history,move};
 })();

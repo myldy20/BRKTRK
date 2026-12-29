@@ -712,6 +712,17 @@
       tap("undo");
       tap("page:tracks");
       assert(ui.querySelectorAll(".lane").length===laneCount+1,"A/B should share a sample track");
+      const receiver=pairDoc.tracks.find(t=>t.engine!=="sample").id;
+      tap("edit:"+receiver);tap("tab:fx");
+      const menuChange=(k,v)=>{
+        const el=ui.querySelector('[data-menu="'+k+'"]');
+        el.value=v;el.dispatchEvent(new studioApp.Event("change",{bubbles:true}));
+      };
+      menuChange("source",bankId);
+      assert(ui.querySelector('[data-menu="duckKick"]')?.value==="all","Samples default to all attacks");
+      menuChange("duckKick","kick");
+      assert((await readStudio()).tracks.find(t=>t.id===receiver).duckKick,"Kick filter did not persist");
+      tap("undo");tap("undo");tap("page:tracks");
       tap("undo");
       assert(ui.querySelectorAll(".lane").length===laneCount,"Break pair undo failed");
 
@@ -846,6 +857,27 @@
         stagedDoc.scenes.slice(at+1,at+4).every(sc=>acidNotes(sc).map(n=>n[0]).join()===positions),
         "Staging must keep the proposed 303 in all three scenes and the original in its source");
       tap("undo");assert(JSON.stringify(await readStudio())===JSON.stringify(acidDoc),"Undo did not restore the complete project");
+      // The audition is the base of the form, including uncommitted edits.
+      tap("page:tracks");tap("duo");tap("duo:slot:1");tap("duo:listen");
+      tap("duo:next");tap("pin:open");tap("pin:step:0");tap("pin:open");tap("form:open");
+      assert(ui.querySelector(".formOrigin").textContent.includes("Дуэт B"),"Wrong form source");
+      tap("form:base");tap("form:base");
+      ui.querySelector("#duetSetup").open=true;tap("form:head");tap("form:space");
+      ui.querySelector("#formSong").open=true;tap("form:middle:2");tap("form:sequence");
+      const songDoc=await readStudio(),parts=songDoc.scenes.slice(at+1,at+5);
+      assert(studioApp.Studio.valid(songDoc)&&songDoc.scenes.length===acidDoc.scenes.length+4&&
+        JSON.stringify(songDoc.scenes[at])===JSON.stringify(acidDoc.scenes[at])&&
+        ["Тема","Припев","Брейкдаун","Возврат"].every((name,i)=>parts[i].name.startsWith(name))&&
+        parts.slice(1).every(sc=>sc.motif?.notes.length),"Song sequence lost a section, motif or source");
+      tap("undo");
+      assert(JSON.stringify(await readStudio())===JSON.stringify(acidDoc),"Song assembly must be one edit");
+      tap("duo:recall");
+      assert(ui.querySelector(".formOrigin").textContent.includes("Дуэт B")&&
+        ui.querySelector('[data-do="form:space"]').getAttribute("aria-pressed")==="true","Undo lost audition");
+      tap("form:pair");tap("pin:open");
+      assert(ui.querySelector(".pinStep.held"),"Undo discarded pin");
+      tap("close");tap("redo");
+      assert(JSON.stringify(await readStudio())===JSON.stringify(songDoc),"Redo changed arrangement");
       studio.remove();
 
       result.dataset.diagnostics = JSON.stringify({

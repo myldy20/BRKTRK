@@ -6,12 +6,25 @@ globalThis.StudioSlices=(()=>{
   const rate=24000, min=192, limit=32;
   const clamp=(v,lo,hi)=>Math.max(lo,Math.min(hi,v));
   const roles={kick:'Бочка',snare:'Малый',hat:'Хэт / тарелка',other:'Другое',ignore:'Пропустить'};
-  const analyses=new WeakMap();
+  const decoded=new WeakMap(),analyses=[new WeakMap(),new WeakMap()];
+  // Bass composition and optional kick-only ducking share classification.
+  // Prepare it on the main thread. Manual overrides always win.
+  function classify(asset,map,reverse=false){
+    let cached=decoded.get(asset);
+    if(cached?.data!==asset.data){
+      cached={data:asset.data,pcm:Studio.decode(asset.data)};
+      decoded.set(asset,cached);
+    }
+    return map.pads.map((pad,i)=>{
+      const {role,rms}=analyze(cached.pcm,map,i,reverse);
+      return {role:pad.role??role,rms};
+    });
+  }
   // Measure the first 60 ms in playback direction. A slice may contain a
   // whole phrase: only its first attack has a corresponding sequencer note.
   function analyze(pcm,map,i,reverse=false){
     const pad=map.pads[i],start=map.cuts[i],end=map.cuts[i+1],back=pad.reverse!==reverse;
-    const cached=analyses.get(pad);
+    const cached=analyses[+back].get(pad);
     if(cached&&cached.pcm===pcm&&cached.start===start&&cached.end===end&&cached.back===back)return cached.result;
     const size=Math.min(end-start,Math.round(rate*.06));
     let low=0,deep=0,body=0,total=0,bass=0,sub=0,mid=0;
@@ -30,7 +43,7 @@ globalThis.StudioSlices=(()=>{
     else if(mid/total<.36&&bass/total<.10)role='hat';
     else if(mid/total>.46&&(bass/total<.26||sub<.5*bass))role='snare';
     const result={role,rms};
-    analyses.set(pad,{pcm,start,end,back,result});
+    analyses[+back].set(pad,{pcm,start,end,back,result});
     return result;
   }
   function valid(map,frames){
@@ -159,7 +172,7 @@ globalThis.StudioSlices=(()=>{
   function capture(d,s,t,bar){
     const tracks=d.tracks.filter(x=>x===t||x.id===t.source);
     const clips=Object.fromEntries(tracks.map(x=>[x.id,Studio.read(s,x.id)]));
-    const session={bpm:d.bpm,swing:d.swing,tracks,scenes:[{...s,clips}]};
+    const session={bpm:d.bpm,swing:d.swing,assets:d.assets,tracks,scenes:[{...s,clips}]};
     const doc=StudioAudio.prepare(session);
     doc.scenes[0].silent.delete(t.id);
     const e=new StudioAudio.Engine(rate*2);
@@ -194,5 +207,5 @@ globalThis.StudioSlices=(()=>{
     install(next,lane,map,true);
     return {scene:next,track:lane};
   }
-  return {rate,min,limit,roles,analyze,valid,make,grid,move,split,join,detect,bpm,pattern,install,reorder,capture,variation};
+  return {rate,min,limit,roles,analyze,classify,valid,make,grid,move,split,join,detect,bpm,pattern,install,reorder,capture,variation};
 })();

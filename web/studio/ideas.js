@@ -40,8 +40,8 @@ globalThis.StudioIdeas=(()=>{
     const harmonic=candidates.find(a=>role(a,s)==='riff'||['keys','pad'].includes(role(a,s)));
     const type=role(t,s);
     const bass=candidates.find(a=>D.bassIn(s,a)),kit=others.find(a=>a.engine==='kit');
-    const source=harmonic||bass||candidates[0]||(type!=='kit'&&kit)||(type==='bass'&&others.find(a=>D.drumSource(s,a)));
-    return {role:type,source:source?.id||'',key:-1,mode:'',density:type==='bass'?68:55,movement:62,
+    const source=harmonic||bass||candidates[0]||(type!=='kit'&&(kit||others.find(a=>D.drumSource(s,a))));
+    return {role:type,source:source?.id||'',key:-1,mode:'',feel:'source',density:type==='bass'?68:55,movement:62,
       scope:S.read(s,t.id).notes.length?'bar':'clip',bar,variant:1,lock:''};
   }
   // Count attacks only once per written cycle. Bass and metrically strong
@@ -81,15 +81,16 @@ globalThis.StudioIdeas=(()=>{
     const others=d.tracks.filter(a=>a!==t&&live(s,a));
     const src=o.source===t.id&&D.active(s,t.id)?t:others.find(a=>a.id===o.source);
     const harmonic=src&&D.pitched(src)?src:null;
-    const drums=others.filter(a=>a.engine==='kit'||(o.role==='bass'||a.id===o.kit)&&D.drumSource(s,a));
-    const drumGuide=src?.engine==='kit'||drums.includes(src);
-    const kit=drumGuide?src:drums.find(a=>a.id===o.kit)||drums.find(a=>a.engine==='kit')||drums[0];
+    const drums=others.filter(a=>D.drumSource(s,a));
+    const drumGuide=src?.engine==='kit'||o.role==='bass'&&drums.includes(src);
+    const kit=drums.includes(src)?src:drums.find(a=>a.id===o.kit)||drums.find(a=>a.engine==='kit')||drums[0];
     const bass=others.find(a=>D.pitched(a)&&D.bassIn(s,a));
     const input=others.filter(D.pitched);
     if((!input.length||D.bassIn(s,t)||harmonic===t)&&D.pitched(t)&&D.active(s,t.id))input.push(t);
     const key=keyOf(s,input,o.key,o.mode);
     const groove=D.pulses(s,harmonic?.id),kicks=D.drumPulses(d,s,kit?.id,D.kick);
-    const rhythm=drumGuide?kicks:src&&!harmonic?D.pulses(s,src.id):groove;
+    const rhythm=drumGuide?kicks:src&&!harmonic?
+      (D.drumSource(s,src)?D.drumPulses(d,s,src.id):D.pulses(s,src.id)):groove;
     // Ignore ornamental bass pickups as harmony changes. Hold the first
     // chord across any silence preceding its first attack.
     const changes=groove.map(row=>{
@@ -100,25 +101,32 @@ globalThis.StudioIdeas=(()=>{
     });
     const roots=D.harmony(changes,key.root,key.root);
     const swing=t.swing<0?d.swing:t.swing;
-    const space=o.role==='reply'&&harmonic?replySpace(groove,kicks,S.swingOf(d,harmonic),swing):null;
-    return {kit,bass,src,harmonic,rhythm,groove,kicks,roots,swing,space,...key,trans:transpose(t,s)};
+    const grid=o.feel==='grid',pulseSwing=S.swingOf(d,src),kickSwing=S.swingOf(d,kit);
+    // Preserve the source performance in ticks, including unequal track
+    // swing. Silence and unaccented even steps do not invent 32nd notes.
+    const lag=(bar,i)=>{
+      if(grid)return 0;
+      const step=rhythm[bar].get(i),hit=step||kicks[bar].get(i);
+      return hit?S.align(32*bar+i,hit.dt,step?pulseSwing:kickSwing,swing):i%4===0?0:2;
+    };
+    const at=(bar,i)=>(bar*32+i)*60+(i&2?1.2*swing:0)+lag(bar,i);
+    const space=o.role==='reply'&&harmonic?replySpace(groove,pulseSwing,at):null;
+    return {kit,bass,src,harmonic,rhythm,groove,kicks,roots,swing,space,lag,at,grid,...key,trans:transpose(t,s)};
   }
-  const offset=(i,step,kick)=>clamp((step||kick)?.dt??(i%4===0?0:2),-22,26);
-  // A rest starts at note-off, not one step after note-on. Compare both
-  // tracks in ticks so a tied chord can occupy part of the following bar.
-  function replySpace(groove,kicks,sourceSwing,swing){
+  // Sort the candidate times as well as the note boundaries. An early
+  // onset on a straight track can precede a late swung 32nd on the guide.
+  function replySpace(groove,sourceSwing,at){
     const intervals=groove.flatMap((row,b)=>[...row].map(([i,h])=>{
-      const x=b*32+i,at=x*60+(x&2?1.2*sourceSwing:0)+h.dt;
-      return [at,at+h.gate];
+      const tick=(b*32+i)*60+(i&2?1.2*sourceSwing:0)+h.dt;
+      return [tick,tick+h.gate];
     })).sort((a,b)=>a[0]-b[0]);
+    const room=groove.map(()=>[]),cells=groove.flatMap((_,b)=>range(32).map(i=>[at(b,i),b,i]));
     let j=0,end=-Infinity;
-    return groove.map((row,b)=>range(16).map(k=>{
-      const i=2*k,x=b*32+i;
-      const dt=offset(i,row.get(i),kicks[b].get(i));
-      const at=x*60+(i&2?1.2*swing:0)+(x?dt:Math.max(0,dt));
-      while(j<intervals.length&&intervals[j][0]<=at)end=Math.max(end,intervals[j++][1]);
-      return at<end?0:(intervals[j]?.[0]??Infinity)-at;
-    }));
+    for(const [tick,b,i] of cells.sort((a,b)=>a[0]-b[0])){
+      while(j<intervals.length&&intervals[j][0]<=tick)end=Math.max(end,intervals[j++][1]);
+      room[b][i]=tick<end?0:(intervals[j]?.[0]??Infinity)-tick;
+    }
+    return room;
   }
   const sizes={acid:[6,9],lead:[3,7],reply:[2,5],keys:[2,5],pad:[1,2],riff:[4,7],
     arp:[4,11],chip:[4,8],chop:[6,9],hits:[2,7]};
@@ -129,23 +137,45 @@ globalThis.StudioIdeas=(()=>{
     const short=role==='reply',arp=role==='arp',pad=role==='pad';
     const budget=clamp(Math.round((min+spread*o.density/100)*count/32),1,Math.ceil(count/2));
     const slots=range(Math.ceil(count/2)).map(k=>k*2);
-    const weights=slots.map(i=>{
+    const accents=new Set();
+    if(!c.grid){
+      for(const row of [pulse,kicks])for(const [i,h] of row){
+        if(!(i&1)||h.v<42)continue;
+        if(short){
+          // Answer the displaced phrase in its own subdivision. Never
+          // double a held chord just because it falls between grid lines.
+          for(const x of [i+2,i+4,i+6])if(x<count&&!pulse.has(x)&&
+            (!c.space||c.space[bar][x]>=48)){accents.add(x);break}
+        }else if(i<count)accents.add(i);
+      }
+    }
+    slots.push(...accents);
+    const weights=[];
+    for(const i of slots){
       const hit=pulse.get(i),loud=hit?hit.v/100:0;
-      const room=c.space?.[bar][i/2];
+      const room=c.space?.[bar][i];
       const pickup=short&&(pulse.has(i-2)||pulse.has(i-4));
       const rest=room>=48?3.8:0;
-      return (i===0&&!short?2.4:0)+(i%8?0:.52)+(i%4===0&&arp?1:0)+
+      weights[i]=(accents.has(i)?(short?1.1:1.52):0)+(i===0&&!short?2.4:0)+(i%8?0:.52)+(i%4===0&&arp?1:0)+
         (short?-1.8:1.12)*loud+rest+(pickup?(room===0?.65:1.65):0)+(kicks.has(i)?(short?-.28:.5):0)+
         (i%16===0&&pad?1.2:0)+(i%8===6&&!pad?.42:0)+
         (memory?.includes(i)?(i<16?2.5:tail?.16:1.1):0);
-    });
+    }
     let best,high=-Infinity;
     for(let k=0;k<16;k++){
-      const scores=slots.map((i,j)=>weights[j]+rng()*(1.6+o.movement*.016));
-      const list=slots.slice().sort((a,b)=>scores[b/2]-scores[a/2]).slice(0,budget).sort((a,b)=>a-b);
-      let value=0;
+      const scores=[];
+      for(const i of slots)scores[i]=weights[i]+rng()*(1.6+o.movement*.016);
+      const list=[];
+      for(const i of slots.slice().sort((a,b)=>scores[b]-scores[a])){
+        if(list.length===budget)break;
+        if(list.some(x=>Math.abs(x-i)<2||
+          (c.at(bar,i)-c.at(bar,x))*Math.sign(i-x)<52))continue;
+        list.push(i);
+      }
+      list.sort((a,b)=>a-b);
+      let value=(list.length-budget)*2;
       for(const [j,i] of list.entries()){
-        value+=weights[i/2]*.55;
+        value+=weights[i]*.55;
         if(i>=16&&list.includes(i-16))value+=.78;
         if(i>=16&&!list.includes(i-16)&&i>=24)value+=.45;
         if(i-list[j-2]===4&&!arp)value-=.7;
@@ -158,8 +188,8 @@ globalThis.StudioIdeas=(()=>{
       value+=rng()*1.4;
       if(value>high){best=list;high=value}
     }
-    if(pad&&count===32&&best.length===2&&best[0]===0){
-      const turns=[...pulse.keys()].filter(x=>x>=10&&x<=22);
+    if(pad&&count===32&&best.length===2&&best[0]===0&&!accents.size){
+      const turns=[...pulse.keys()].filter(x=>x>=10&&x<=22&&(!c.grid||x%2===0));
       best[1]=choice(turns.length?turns:[12,14,16,16,20],rng);
     }
     return best;
@@ -202,11 +232,12 @@ globalThis.StudioIdeas=(()=>{
       const bend=choice(pairs,rng);
       const indices=new Map();
       for(const [j,i] of times.entries()){
-        const x=bar*32+i,step=c.rhythm[bar].get(i),kick=c.kicks[bar].get(i);
+        const x=bar*32+i,kick=c.kicks[bar].get(i);
         const prominent=accents.has(i)||kick?.v>109&&rng()<.5;
         const leadIn=tail&&i>=24;
-        const gap=((times[j+1]??len)-i)*60;
-        const dt=offset(i,step,kick);
+        const dt=c.lag(bar,i);
+        const until=times[j+1]===undefined?(bar*32+len)*60:c.at(bar,times[j+1]);
+        const gap=Math.max(5,Math.floor(until-c.at(bar,i)));
         const root=c.harmonic?c.roots[x]%12:
           mod(c.root+((poly||guitar)&&o.key===-1?c.scale[progression[bar%4]]:0));
         const interval=k=>degree(c,root,k);
@@ -214,7 +245,7 @@ globalThis.StudioIdeas=(()=>{
         const duration=poly?(role==='pad'?.99:.67):role==='arp'?.65:role==='reply'?.78:
           acid?.4+rng()*.44:guitar?(prominent?.88:.28+rng()*.29):.57+rng()*.36;
         let ticks=Math.max(24,Math.round(Math.min(gap*duration,role==='pad'?1920:poly?500:guitar?325:acid?169:376)));
-        const room=c.space?.[bar][i/2];
+        const room=c.space?.[bar][i];
         if(room>=48)ticks=Math.min(ticks,Math.floor(room-4));
         let velocity=prominent?116+Math.floor(rng()*10):Math.round(74+25*rng());
         let k=motif[j%motif.length];
@@ -225,7 +256,7 @@ globalThis.StudioIdeas=(()=>{
         indices.set(i,k);
         let pitches;
         if(chopped||role==='hits'){
-          const hit=i%8===0?0:rng()<.48?i/2:Math.floor(rng()*sliceCount);
+          const hit=i%8===0?0:rng()<.48?Math.floor(i/2):Math.floor(rng()*sliceCount);
           pitches=[chopped?60+hit%sliceCount:60];
           if(role==='hits')ticks=Math.min(gap-4,184);
         }else if(poly){

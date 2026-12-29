@@ -20,13 +20,13 @@ Open **Идеи** to audition instrument-specific phrases against the current sc
 
 Open **Бас и ударные** in Tracks or the riff editor to compare three local bass and drum arrangements. Keep a player, pin selected attacks or rests, and regenerate just one take. **Все три в лайв** adds all three as editable scenes after the original. Undo removes them together. The same pin grid works in **Идеи** on individual tracks.
 
-Open **Сцены → Развить рифф** to develop a motif into a chorus, bridge or breakdown. Compare the result against the source, protect any parts you want to keep and send individual copies or all three to Live.
+Open **Сцены → Развить рифф** to develop a motif into a chorus, bridge or breakdown. You can also start from a take such as **Развить B →** without committing it. Pick a bar from another scene on the same track, keep individual parts or leave space for vocals. **Собрать форму песни** adds the auditioned theme if needed, the chosen chorus, a bridge or breakdown and a reprise with a new ending. Undo restores the source. **Продолжить подбор** recalls the last audition and pins until the next edit. The chosen motif stays in the project even if its source scene is deleted.
 
 On a synth track, open Sound and drag the XY pad to audition a held note or shape a playing part. Explore four operator routings in FM-4 or scan a stereo wavetable in Prism. Blend two patches, save sounds inside the project and give a scene its own patch without duplicating its track. Clip automation takes precedence over patch values.
 
 Steel models a picked guitar or bass string with a movable pickup, a second take and automatic damping for short notes. Combine it with the stereo amplifier and cabinet insert to drive whole chords. On a drum track, switch between electronic and acoustic kits in Sound.
 
-Build and reorder insert effects, draw parameter automation on each clip, or start from a rack preset. Low-band ducking can follow the timing and velocity of a kick. Try the tempo-synced dub delay, phaser, wavefolder or beat repeat. Existing Studio files open with the original filter and drive order.
+Build and reorder insert effects, draw parameter automation on each clip, or start from a rack preset. Low-band ducking can follow the timing and velocity of a kick. Select **Только бочка** for a sampler source to use the same slice roles as bass generation. Try the tempo-synced dub delay, phaser, wavefolder or beat repeat. Existing Studio files open with the original filter and drive order.
 
 Open **Мастер** in Mixer or Live to set input gain, threshold, sample peak ceiling and release for playback and WAV capture. Older projects without master settings retain the previous soft saturation.
 

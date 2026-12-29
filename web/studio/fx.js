@@ -152,6 +152,7 @@ globalThis.StudioFX=(()=>{
   const obj=v=>v&&typeof v==='object'&&Object.getPrototypeOf(v)===Object.prototype;
   const integer=(x,a,b)=>Number.isInteger(x)&&x>=a&&x<=b;
   function validTrack(t){
+    if(t.duckKick!==undefined&&typeof t.duckKick!=='boolean')return false;
     if(t.duckMode!==undefined&&!['fixed','auto','low'].includes(t.duckMode))return false;
     if(t.fxOff!==undefined&&typeof t.fxOff!=='boolean')return false;
     if(t.fx===undefined)return true;

@@ -52,5 +52,12 @@ globalThis.StudioPins=(()=>{
     }
     return plan;
   }
-  return {drums,create,voice,count,cell,hold,expand,merge,constraints};
+  // Compare the result after pinning. Exclude silent notes, accents,
+  // durations and controller changes from the identity of a figure.
+  function figure(notes,from,to){
+    let result='';
+    for(const [x,p,,,prob] of notes)if(prob&&x>=from&&x<to)result+=String.fromCharCode(x+1,p+1);
+    return result;
+  }
+  return {drums,figure,create,voice,count,cell,hold,expand,merge,constraints};
 })();

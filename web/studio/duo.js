@@ -15,24 +15,16 @@ globalThis.StudioDuo=(()=>{
   }
   const drumSource=(s,t)=>t?.engine==='kit'||(t?.engine==='sample'&&!t.mute&&!s.clips[t.id]?.silent&&
     !!s.clips[t.id]?.slices&&active(s,t.id));
-  const decoded=new WeakMap();
   const drumPitch={kick:36,snare:38,hat:42,other:47};
   function readDrums(d,s,id){
     const clip=S.read(s,id),track=d.tracks.find(t=>t.id===id);
     if(track?.engine!=='sample')return clip.notes;
     const map=clip.slices,asset=d.assets[track.asset];
     if(!map||!asset||clip.silent||track.mute)return [];
-    let cached=decoded.get(asset);
-    if(cached?.data!==asset.data){
-      cached={data:asset.data,pcm:S.decode(asset.data)};
-      decoded.set(asset,cached);
-    }
-    const reverse=track.params.reverse>.5;
-    const hits=map.pads.map((pad,i)=>{
-      if(!pad.level||pad.role==='ignore')return null;
-      const {role,rms}=StudioSlices.analyze(cached.pcm,map,i,reverse);
-      const p=drumPitch[pad.role??role];
-      if(p===undefined)return null;
+    const reverse=S.sound(s,track).params.reverse>.5;
+    const hits=StudioSlices.classify(asset,map,reverse).map(({role,rms},i)=>{
+      const pad=map.pads[i],p=drumPitch[role];
+      if(!pad.level||p===undefined)return null;
       return {p,gain:pad.level/100*Math.min(1,.4+1.5*Math.sqrt(rms))};
     });
     const notes=[];
@@ -242,6 +234,9 @@ globalThis.StudioDuo=(()=>{
         f.constraints?.b.get(i)||low.has(i)?
           S.align(bar*32+i,f.constraints?.b.get(i)?.[6]??low.get(i)?.dt??0,f.swing,f.kitSwing):
           riff.has(i)?S.align(bar*32+i,riff.get(i).dt,f.guideSwing,f.kitSwing):0);
+      // The bass player follows the newly written kick, including its
+      // swing, even if neither part was locked before composition.
+      if(!f.keep)f.drums.set(i,{dt:out.at(-1)[6]});
     }
     for(const i of back)hit(i,38,half?121:111,drive?0:3);
     const skip=new Set(back);
