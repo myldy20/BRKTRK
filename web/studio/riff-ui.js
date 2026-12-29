@@ -7,7 +7,7 @@ function startRiff(){
   riff=null;
   if(!hasRiff())return;
   const t=track(),found=Riff.bank(scene(),t);
-  const kind=t.engine==='steel'&&!Duo.nominalBass(t)?'power':'note';
+  const kind=t.engine==='steel'&&!Duo.bassIn(scene(),t)?'power':'note';
   const auto=found.length?found:Riff.keyboard(t,t.base,kind);
   riff={tid,sid,engine:t.engine,mode:true,auto,pad:0,kind,base:t.base,anchor:null,guide:null,
     keys:!t.riffPads,root:Math.floor((selected?.[1]??t.base)/12)*12,shape:'note',listen:false};
@@ -262,8 +262,9 @@ function riffPanel(){
     (bank.length>12?btn('riff:page',state.pad>=12?'A–L':'M–X','soft'):'')+
     (sample?btn('riff:finish',sampleText,'lesson grow','Закончить тренировку'):
     '<small>Пэд → пустой шаг</small>')+'</div>'+riffKeys())+
-    '<div class="row rBottom">'+btn('grid','1/'+(32/z),'soft')+btn('barloop',ico('loop',15)+' Такт',mode==='bar'?'on':'soft')+
-    btn('riff:range','Выделить',state.range?'on':'soft')+btn('clip','Цикл','soft')+'</div></div>';
+    '<div class="row rBottom">'+btn('grid','1/'+(32/z),'soft','Сетка '+gridUnit()+' · переключить')+
+    btn('barloop',ico('loop',15)+' Такт',mode==='bar'?'on':'soft','Повторять этот такт','aria-pressed="'+(mode==='bar')+'"')+
+    btn('riff:range','Выделить',state.range?'on':'soft')+btn('clip','Цикл','soft','Цикл партии и свинг дорожки')+'</div></div>';
 }
 function riffPaint(){
   const pos=playing?Math.floor(step%length()/zoom)*zoom:-1;

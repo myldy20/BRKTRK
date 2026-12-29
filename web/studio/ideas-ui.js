@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-only
 'use strict';
 const Ideas=StudioIdeas;
-let idea=null,ideaSerial=Math.floor(Math.random()*65536);
+let idea=null,ideaReturn=null,ideaSerial=Math.floor(Math.random()*65536);
 const descriptions={
   acid:'Синкопы, октавы и акценты. Слайды связывают ноты в 303.',
   bass:'Бас отмечает опорные удары бочки и отвечает между ними.',
   riff:'Квинты на сильных ударах, короткие приглушённые ноты между ними.',
   lead:'Короткая тема с изменённым окончанием во второй половине.',
-  reply:'Ответы в паузах опорной партии.',keys:'Аккордовые удары с близкими обращениями.',
+  reply:'Сначала ищем паузы. Под длинным аккордом возможен второй голос.',keys:'Аккордовые удары с близкими обращениями.',
   pad:'Длинные аккорды с плавной сменой голосов.',arp:'Перебор по ступеням аккорда.',
   chip:'Высокая ритмичная фраза в две части.',kit:'Бочка следует басу. Малый, хэты и сбивки дополняют рисунок.',
   chop:'Ритмическая перестановка доступных слайсов.',hits:'Рисунок для одиночного сэмпла на исходной высоте.'
@@ -42,7 +42,7 @@ function ideaPlot(){
   const refs=guide?[...guide.keys()].map(i=>'<rect x="'+(5+10*i)+'" y="68" rx="1.5" width="6" height="4" fill="#7892ba"/>').join(''):'';
   const heading=!res||m.before?'Оригинал':'Вариант '+(m.index+1);
   $('#ideaPlot').innerHTML='<div class="row"><b>'+heading+'</b><small>Такт '+(m.view+1)+' / '+bars+'</small>'+
-    '<small>'+Riff.attacks(data).size+' ат.</small></div><svg viewBox="0 0 330 80" aria-hidden="true">'+
+    '<small>Атак · '+Riff.attacks(data).size+'</small></div><svg viewBox="0 0 330 80" aria-hidden="true">'+
     range(16).map(i=>'<path d="M'+(5+i*20)+' 3v71" stroke="'+(i%4?'#222e3d':'#394c65')+'"/>').join('')+
     dots+refs+'<path id="ideaNeedle" stroke="white" stroke-width="2"/></svg>';
   ideaNeedle();
@@ -64,7 +64,9 @@ function ideaView(){
   const ctrl=(key,label)=>'<label class="ideaRange">'+label+'<input type="range" min="0" max="100" data-idea="'+key+'" value="'+o[key]+'"></label>';
   const noteNames=range(12).map(i=>[i,pitch(60+i).slice(0,-1)]);
   const guide=byId(o.source);
-  const key=r?pitch(60+r.root).slice(0,-1)+' '+r.mode:'';
+  const tonal=!['kit','chop','hits'].includes(o.role);
+  const key=r&&tonal?(o.key!==-1&&o.mode?'Задано · ':!r.hasPitch&&o.key===-1?'По умолчанию · ':r.inferred?'Допущение · ':'')+
+    pitch(60+r.root).slice(0,-1)+' '+r.mode:'';
   const context=[guide?'Опора · '+esc(guide.name):'',key].filter(Boolean).join(' / ');
   const pos=modal.scrollTop;
   const scope=barMaxSafe()>1?[['clip','Вся партия'],['bar','Такт '+(o.bar+1)],['tail','Концовка']]:[['clip','Весь такт'],['tail','Концовка']];
@@ -74,8 +76,9 @@ function ideaView(){
   if(to-from>16)locks.push(['call','Оставить первые 2 доли']);
   const canLock=!['kit','hits'].includes(o.role)&&(r||current().notes.some(n=>n[0]>=from&&n[0]<to));
   const sources=items.filter(a=>Ideas.canGuide(scene(),a,o.role));
-  const options=ideaMenu('source','Опора',[['','Только ритм-секция'],...sources.map(a=>[a.id,a.name])])+
-    ideaMenu('key','Тоника',[[-1,'Авто'],...noteNames]);
+  const options=ideaMenu('source','Опора',[['','Без явной опоры'],...sources.map(a=>[a.id,a.name])])+
+    (tonal?ideaMenu('key','Тоника',[[-1,'Авто'],...noteNames])+
+      ideaMenu('mode','Лад',[['','Авто'],...Ideas.modeNames.map(v=>[v,v])]):'');
   const canApply=r&&!m.before;
   const roleSelect=Ideas.roles(t,scene()).map(k=>[k,Ideas.names[k]]);
   const copyLabel=has?'В копию сцены':'';
@@ -90,14 +93,15 @@ function ideaView(){
     '<div class="ideaPins">'+pinToggle(m)+(canLock?ideaMenu('lock','',locks):'')+'</div>'+
     (m.pinOpen?pinGrid(m):'')+
     (r?'<div class="ideaCommit">'+(copyLabel?btn('idea:copy',copyLabel,'soft','Создать копию сцены',canApply?'':'disabled'):'')+
-       btn('idea:apply','Применить','grow','Изменить выбранную партию',canApply?'':'disabled')+'</div>':'')+
+       btn('idea:apply','В эту сцену','grow','Изменить выбранную партию в этой сцене',canApply?'':'disabled')+'</div>':'')+
     '<small class="ideaHelp">'+esc(descriptions[o.role])+(o.scope==='tail'?' Меняем последнюю долю.':'')+
+    (r&&m.before?'<br>Чтобы принять вариант, нажми «Стало».':'')+
     (t.mute?'<br>Дорожка выключена. Для проверки нажми «Соло».':'')+'</small>'+
     '<details id="ideaSettings" '+(m.expanded?'open':'')+'><summary>Настроить'+(context?' · '+context:'')+'</summary>'+
-    '<div class="ideaOptions">'+options+'</div>'+
+    '<div class="ideaOptions ideaContext">'+options+'</div>'+
     (['kit','bass'].includes(o.role)?ideaMenu('style','Грув',[['break','Брейк'],['drive','Драйв'],['half','Полтемпа']]):'')+
     ctrl('density','Плотность')+(!['pad','arp','chop','hits'].includes(o.role)?ctrl('movement',['bass','kit'].includes(o.role)?'Диалог':'Движение'):'')+'</details>'+
-    pair(btn('idea:duo','Бас и ударные','soft'),btn('idea:other','Другие приёмы','soft')));
+    pair(btn('idea:duo',canApply?'Дуэт с вариантом':'Бас и ударные','soft'),btn('idea:other','Ритм такта','soft')));
   modal.classList.add('ideaModal');modal.scrollTop=pos;
   ideaPlot();
 }
@@ -109,6 +113,9 @@ function ideas(){
   stop();
   idea={o,previous,resume,at,view:bar,step:-1,index:-1,history:[],draft:null,pins:Pins.create(),solo:false,before:false,on:false};
   modal.scrollTop=0;ideaView();
+}
+function restoreIdeas(parent){
+  ideaReturn=null;idea=parent;ideaView();
 }
 function ideaLoad(){
   const m=idea;
@@ -184,8 +191,8 @@ function ideaAction(id){
   if(id==='apply'||id==='copy')return endIdea(true,id==='copy');
   if(id==='other'||id==='duo'){
     endIdea(false,false,true);
-    if(id==='duo')return duetAction(null,null,m);
-    return legacyIdeas();
+    if(id==='duo')return duetAction(null,null,{resume:m.resume,at:m.at,idea:m});
+    ideaReturn=m;return legacyIdeas();
   }
   if(id==='listen'){if(!m.on)return ideaListen();ideaStop()}
   if(id==='generate'){
@@ -220,5 +227,5 @@ modal.addEventListener('change',e=>{
   ideaView();modal.querySelector('[data-idea="'+key+'"]')?.focus({preventScroll:true});
 });
 modal.addEventListener('cancel',e=>{if(idea){e.preventDefault();endIdea(false)}});
-modal.addEventListener('close',()=>{if(idea&&!modal.open)endIdea(false)});
+modal.addEventListener('close',()=>{if(!modal.open)ideaReturn=null;if(idea&&!modal.open)endIdea(false)});
 window.addEventListener('pagehide',()=>{if(idea)endIdea(false,false,true)});

@@ -88,7 +88,7 @@ function effects(){
       control('duck')+control('release')+
       '<div class="reduction"><small>Ослабление</small><progress id="reduction" max="1" value="0"></progress><output id="reductionDb">0 дБ</output></div>'+
       (t.duckMode==='auto'||t.duckMode==='low'?'<p class="hint">Тихие удары приглушают слабее, частые сокращают возврат. Ручка задаёт его максимум.</p>':''):''}
-    <p class="hint">Ударные приглушают канал по бочке, другие инструменты — по каждой ноте. Источник работает и без звука.</p>
+    <p class="hint">Установка запускает сайдчейн бочкой. У сэмплера срабатывает каждый слайс, у синтезатора каждая нота. Заглушенный источник тоже работает.</p>
     </div>`
 }
 function paintReduction(v){

@@ -13,13 +13,14 @@ globalThis.StudioIdeas=(()=>{
   const minor=[0,2,3,5,7,8,10],major=[0,2,4,5,7,9,11];
   const dorian=[0,2,3,5,7,9,10],mixolydian=[0,2,4,5,7,9,10];
   const modes=new Map([[minor,'минор'],[major,'мажор'],[dorian,'дорийский'],[mixolydian,'миксолидийский']]);
+  const modeNames=[...modes.values()];
   const choice=(items,rng)=>items[Math.floor(items.length*rng())];
   const transpose=(t,s)=>(2-Math.round((S.sound(s,t).params.octave??.5)*4))*12;
   const live=(s,t)=>!t.mute&&!s.clips[t.id]?.silent&&D.active(s,t.id);
   function role(t,s){
     if(t.engine==='sample')return s.clips[t.id]?.slices?'chop':'hits';
     if(t.engine==='acid'||t.engine==='kit')return t.engine;
-    if(D.nominalBass(t)||D.nominalBass(S.sound(s,t)))return 'bass';
+    if(D.bassIn(s,t))return 'bass';
     if(t.engine==='steel'&&/solo|lead|соло|гитара ii/i.test(t.name+' '+(S.spec('steel').presets[S.sound(s,t).preset]?.name||'')))return 'reply';
     return presets[t.engine];
   }
@@ -30,21 +31,22 @@ globalThis.StudioIdeas=(()=>{
       ['riff','bass','keys','lead','reply','arp','pad','chip','acid'])])];
   }
   function canGuide(s,t,role){
-    return t.engine!=='sample'||!['bass','kit'].includes(role)||role==='bass'&&D.drumSource(s,t);
+    if(role==='kit')return D.pitched(t);
+    return t.engine!=='sample'||role!=='bass'||D.drumSource(s,t);
   }
   function defaults(d,s,t,bar=0){
     const others=d.tracks.filter(a=>a!==t&&live(s,a));
     const candidates=others.filter(D.pitched);
     const harmonic=candidates.find(a=>role(a,s)==='riff'||['keys','pad'].includes(role(a,s)));
     const type=role(t,s);
-    const bass=candidates.find(a=>D.nominalBass(a)),kit=others.find(a=>a.engine==='kit');
-    const source=harmonic||bass||candidates[0]||kit||(type==='bass'&&others.find(a=>D.drumSource(s,a)));
-    return {role:type,source:source?.id||'',key:-1,density:type==='bass'?68:55,movement:62,
+    const bass=candidates.find(a=>D.bassIn(s,a)),kit=others.find(a=>a.engine==='kit');
+    const source=harmonic||bass||candidates[0]||(type!=='kit'&&kit)||(type==='bass'&&others.find(a=>D.drumSource(s,a)));
+    return {role:type,source:source?.id||'',key:-1,mode:'',density:type==='bass'?68:55,movement:62,
       scope:S.read(s,t.id).notes.length?'bar':'clip',bar,variant:1,lock:''};
   }
   // Count attacks only once per written cycle. Bass and metrically strong
   // chord roots carry extra weight when estimating the key.
-  function keyOf(s,input,key){
+  function keyOf(s,input,key,requested){
     const w=range(12).map(()=>0),roots=range(12).map(()=>0);
     for(const t of input){
       const end=R.limit(s,t);
@@ -55,13 +57,14 @@ globalThis.StudioIdeas=(()=>{
         for(const [,p,,v,chance] of g){
           const strength=weight*v*chance/12700;
           w[p%12]+=strength;
-          if(p===low)roots[p%12]+=strength*(D.nominalBass(t)?(x%32===0?3:1.5):1);
+          if(p===low)roots[p%12]+=strength*(D.bassIn(s,t)?(x%32===0?3:1.5):1);
         }
       }
     }
     let best=-Infinity,result;
     for(const root of key===-1?[4,...range(12)]:[key]){
       for(const scale of modes.keys()){
+        if(modeNames.includes(requested)&&modes.get(scale)!==requested)continue;
         const at=i=>w[mod(root+i)];
         const outside=range(12).reduce((v,i)=>v+(scale.includes(i)?0:at(i)),0);
         const score=roots[root]*.95+at(0)*.42+at(7)*.48+at(scale[2])*.49-outside*1.9-
@@ -69,7 +72,10 @@ globalThis.StudioIdeas=(()=>{
         if(score>best){result={root,scale};best=score}
       }
     }
-    return result;
+    // With one pitch class or a fifth there is no evidence of a third.
+    // Keep a working scale for the writer, without presenting it as a fact.
+    const third=[3,4].filter(i=>w[mod(result.root+i)]>0);
+    return {...result,inferred:third.length!==1||third[0]!==result.scale[2],hasPitch:w.some(x=>x>0)};
   }
   function context(d,s,t,o){
     const others=d.tracks.filter(a=>a!==t&&live(s,a));
@@ -78,22 +84,41 @@ globalThis.StudioIdeas=(()=>{
     const drums=others.filter(a=>a.engine==='kit'||(o.role==='bass'||a.id===o.kit)&&D.drumSource(s,a));
     const drumGuide=src?.engine==='kit'||drums.includes(src);
     const kit=drumGuide?src:drums.find(a=>a.id===o.kit)||drums.find(a=>a.engine==='kit')||drums[0];
-    const bass=others.find(a=>D.pitched(a)&&D.nominalBass(a));
+    const bass=others.find(a=>D.pitched(a)&&D.bassIn(s,a));
     const input=others.filter(D.pitched);
-    if((!input.length||D.nominalBass(t))&&D.pitched(t)&&D.active(s,t.id))input.push(t);
-    const key=keyOf(s,input,o.key);
+    if((!input.length||D.bassIn(s,t)||harmonic===t)&&D.pitched(t)&&D.active(s,t.id))input.push(t);
+    const key=keyOf(s,input,o.key,o.mode);
     const groove=D.pulses(s,harmonic?.id),kicks=D.drumPulses(d,s,kit?.id,D.kick);
     const rhythm=drumGuide?kicks:src&&!harmonic?D.pulses(s,src.id):groove;
     // Ignore ornamental bass pickups as harmony changes. Hold the first
     // chord across any silence preceding its first attack.
     const changes=groove.map(row=>{
       if(!harmonic)return new Map();
-      const a=[...row].sort((a,b)=>a[0]-b[0]).filter(([,h])=>h.v>=48);
+      const threshold=Math.min(48,.6*Math.max(0,...[...row.values()].map(h=>h.v)));
+      const a=[...row].sort((a,b)=>a[0]-b[0]).filter(([,h])=>h.v>=threshold);
       return new Map(a.filter(([i,h],j)=>h.voices>1||j===0||i%8===0&&h.v>77||h.gate>260));
     });
     const roots=D.harmony(changes,key.root,key.root);
     const swing=t.swing<0?d.swing:t.swing;
-    return {kit,bass,src,harmonic,rhythm,groove,kicks,roots,swing,...key,trans:transpose(t,s)};
+    const space=o.role==='reply'&&harmonic?replySpace(groove,kicks,S.swingOf(d,harmonic),swing):null;
+    return {kit,bass,src,harmonic,rhythm,groove,kicks,roots,swing,space,...key,trans:transpose(t,s)};
+  }
+  const offset=(i,step,kick)=>clamp((step||kick)?.dt??(i%4===0?0:2),-22,26);
+  // A rest starts at note-off, not one step after note-on. Compare both
+  // tracks in ticks so a tied chord can occupy part of the following bar.
+  function replySpace(groove,kicks,sourceSwing,swing){
+    const intervals=groove.flatMap((row,b)=>[...row].map(([i,h])=>{
+      const x=b*32+i,at=x*60+(x&2?1.2*sourceSwing:0)+h.dt;
+      return [at,at+h.gate];
+    })).sort((a,b)=>a[0]-b[0]);
+    let j=0,end=-Infinity;
+    return groove.map((row,b)=>range(16).map(k=>{
+      const i=2*k,x=b*32+i;
+      const dt=offset(i,row.get(i),kicks[b].get(i));
+      const at=x*60+(i&2?1.2*swing:0)+(x?dt:Math.max(0,dt));
+      while(j<intervals.length&&intervals[j][0]<=at)end=Math.max(end,intervals[j++][1]);
+      return at<end?0:(intervals[j]?.[0]??Infinity)-at;
+    }));
   }
   const sizes={acid:[6,9],lead:[3,7],reply:[2,5],keys:[2,5],pad:[1,2],riff:[4,7],
     arp:[4,11],chip:[4,8],chop:[6,9],hits:[2,7]};
@@ -106,9 +131,11 @@ globalThis.StudioIdeas=(()=>{
     const slots=range(Math.ceil(count/2)).map(k=>k*2);
     const weights=slots.map(i=>{
       const hit=pulse.get(i),loud=hit?hit.v/100:0;
+      const room=c.space?.[bar][i/2];
       const pickup=short&&(pulse.has(i-2)||pulse.has(i-4));
+      const rest=room>=48?3.8:0;
       return (i===0&&!short?2.4:0)+(i%8?0:.52)+(i%4===0&&arp?1:0)+
-        (short?-1.8:1.12)*loud+(pickup?1.65:0)+(kicks.has(i)?(short?-.28:.5):0)+
+        (short?-1.8:1.12)*loud+rest+(pickup?(room===0?.65:1.65):0)+(kicks.has(i)?(short?-.28:.5):0)+
         (i%16===0&&pad?1.2:0)+(i%8===6&&!pad?.42:0)+
         (memory?.includes(i)?(i<16?2.5:tail?.16:1.1):0);
     });
@@ -179,7 +206,7 @@ globalThis.StudioIdeas=(()=>{
         const prominent=accents.has(i)||kick?.v>109&&rng()<.5;
         const leadIn=tail&&i>=24;
         const gap=((times[j+1]??len)-i)*60;
-        const dt=clamp((step||kick)?.dt??(i%4===0?0:2),-22,26);
+        const dt=offset(i,step,kick);
         const root=c.harmonic?c.roots[x]%12:
           mod(c.root+((poly||guitar)&&o.key===-1?c.scale[progression[bar%4]]:0));
         const interval=k=>degree(c,root,k);
@@ -187,6 +214,8 @@ globalThis.StudioIdeas=(()=>{
         const duration=poly?(role==='pad'?.99:.67):role==='arp'?.65:role==='reply'?.78:
           acid?.4+rng()*.44:guitar?(prominent?.88:.28+rng()*.29):.57+rng()*.36;
         let ticks=Math.max(24,Math.round(Math.min(gap*duration,role==='pad'?1920:poly?500:guitar?325:acid?169:376)));
+        const room=c.space?.[bar][i/2];
+        if(room>=48)ticks=Math.min(ticks,Math.floor(room-4));
         let velocity=prominent?116+Math.floor(rng()*10):Math.round(74+25*rng());
         let k=motif[j%motif.length];
         if(i>=16&&indices.has(i-16))k=indices.get(i-16);
@@ -218,19 +247,25 @@ globalThis.StudioIdeas=(()=>{
           if(j&&i%8===0&&rng()<.68)k=0;
           if(j&&rng()<movement*.18)k=7;
           let p=base+interval(k);
-          if(p===prior&&j&&rng()<.55)p+=choice([7,12],rng);
+          if(p===prior&&j&&rng()<.55)p+=degree(c,p,choice([4,7],rng));
           while(p>60)p-=12;
           pitches=[p];prior=p;
           if(i===bend||pairs.includes(i)&&rng()<movement*.39)slides.add(x);
         }else{
           const offset=role==='arp'?order[(j+bar%2)%order.length]:k;
           let p=base+12+interval(offset)+(role==='chip'?12:0);
-          if(j&&p===prior&&role!=='arp')p+=interval(choice([1,2,-1],rng));
+          // Neighbours are degrees of the repeated pitch. Stepping from
+          // the chord root here could turn a diatonic F into F sharp.
+          if(j&&p===prior&&role!=='arp')p+=degree(c,p,choice([1,2,-1],rng));
           if(prior&&role!=='arp'&&role!=='chip'){
             while(p-prior>8)p-=12;
             while(prior-p>8)p+=12;
           }
-          pitches=[clamp(p,49,83)];prior=pitches[0];
+          // Fold the register by octaves. Hard clipping piles unrelated
+          // notes on C sharp or B, even when neither is in the mode.
+          while(p<49)p+=12;
+          while(p>83)p-=12;
+          pitches=[p];prior=p;
         }
         for(const [v,p] of pitches.entries()){
           const pitch=clamp(p+(chopped||role==='hits'?0:c.trans),0,127);
@@ -324,7 +359,7 @@ globalThis.StudioIdeas=(()=>{
     const clip={...old,notes:old.notes.filter(n=>!inside(n)).concat(part).sort(R.order)};
     delete clip.silent;
     const scene={...s,clips:{...s.clips,[t.id]:clip}};
-    return {clip,part,from,to,root:c.root,major:c.scale[2]===4,mode:modes.get(c.scale),source:c.src?.name,
+    return {clip,part,from,to,root:c.root,inferred:c.inferred,hasPitch:c.hasPitch,major:c.scale[2]===4,mode:modes.get(c.scale),source:c.src?.name,
       swing:c.swing,doc:{...d,scenes:[scene]}};
   }
   function withPins(v,t,pins){
@@ -335,5 +370,5 @@ globalThis.StudioIdeas=(()=>{
     const doc={...v.doc,scenes:[{...s,clips:{...s.clips,[t.id]:clip}}]};
     return {...v,clip,part,doc};
   }
-  return {names,role,roles,canGuide,defaults,bounds,compose,context,articulate,withPins};
+  return {names,modeNames,role,roles,canGuide,defaults,bounds,compose,context,transpose,articulate,withPins};
 })();

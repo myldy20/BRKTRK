@@ -144,7 +144,7 @@ async function boot(){
   sid=d.scenes[0].id;tid=d.tracks[0]?.id;draw();
   if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 }
-window.addEventListener('beforeunload',e=>{if(dirty){e.preventDefault();e.returnValue=''}});
+window.addEventListener('beforeunload',e=>{if(dirty||recording||take&&!take.requested){e.preventDefault();e.returnValue=''}});
 window.addEventListener('pagehide',()=>stop());
 function download(blob=new Blob([JSON.stringify(d)],{type:'application/json'}),extension='.brks',name=d.name){
   const url=URL.createObjectURL(blob);
@@ -343,13 +343,24 @@ function barsLabel(n){
   const suffix=n%100>=11&&n%100<=14?'ов':n%10===1?'':n%10>=2&&n%10<=4?'а':'ов';
   return n+' такт'+suffix;
 }
+function loopButton(compact=false){
+  const loop=mode!=='song';
+  return btn('loop',(compact?ico('loop',16):'')+(loop?'Повтор сцены':'По порядку'),
+    loop?'on':'soft',loop?'Повтор сцены · играть по порядку':'По порядку · включить повтор сцены',
+    'aria-pressed="'+loop+'"');
+}
+function soloStatus(){
+  if(!solo.size||page==='mix')return '';
+  const names=d.tracks.filter(t=>solo.has(t.id)).map(t=>t.name);
+  return '<div class="row soloStatus"><small>Соло · '+esc(names.join(', '))+'</small>'+
+    btn('clearSolo','Сбросить соло','soft')+'</div>';
+}
 function sceneStrip(){
   const s=scene();
   return `<div class="row strip">
     ${btn('jump','<b>'+esc(s.name)+'</b>'+ico('down',15),'bare grow','Выбрать сцену · '+s.name)}
     ${btn('length',barsLabel(s.bars),'soft','Длина сцены · '+barsLabel(s.bars))}
-    ${btn('loop',ico('loop',16)+(mode==='song'?'Песня':'Сцена'),mode==='song'?'soft':'on',
-      mode==='song'?'По порядку · включить повтор сцены':'Повтор сцены · играть по порядку','aria-pressed="'+(mode!=='song')+'"')}
+    ${loopButton(true)}
     ${ib('start','start','Играть с начала проекта')}
   </div>`
 }
@@ -399,7 +410,7 @@ function toolbar(){
 }
 function arrange(){
   return `<section class="surface">${sceneStrip()+toolbar()}<div id="lanes"></div>
-    ${d.tracks.length?'<p class="hint">Нажми на дорожку, чтобы открыть партию, звук и эффекты.</p>':''}</section>`
+    ${d.tracks.length?'<p class="hint">Нажми на дорожку для правки. По рисунку можно сразу открыть нужный такт.</p>':''}</section>`
 }
 // Output processing belongs to the whole project. The dialog stays open
 // while cueing, stopping or starting the transport.
@@ -465,7 +476,7 @@ function mixView(){
 function mixerRow(t){
   const c=Studio.read(scene(),t.id);
   return `<div data-track="${t.id}" class="mixerRow ${chosen.has(t.id)?'selected':''}" style="--c:${color(t)}">
-    <div class="row">${btn((selecting?'mark:':'edit:')+t.id,esc(t.name),'bare grow')}
+    <div class="row">${btn((selecting?'mark:':'edit:')+t.id,esc(t.name),'bare grow',(selecting?'Выбрать · ':'Редактировать · ')+t.name)}
     ${btn('fx:'+t.id,'Эффекты',activeLines(c)?'on':'soft','Эффекты · '+t.name)+btn('solo:'+t.id,'Соло',solo.has(t.id)?'on':'soft','Соло · '+t.name,'aria-pressed="'+solo.has(t.id)+'"')+
       ib('mute:'+t.id,audible(t)?'speaker':'mute',(audible(t)?'Выключить ':'Включить ')+t.name,audible(t)?'':'danger')}</div>
     ${c.lanes?.gain?.on?laneControl(t,'gain',FX.targets(t).get('gain')):slider('gain',t.gain,0,125,'Уровень',t.id)}</div>`
@@ -474,7 +485,7 @@ function sceneView(live){
   const current=scene(),i=d.scenes.indexOf(current);
   return `<section class="surface"><div class="row top">
     <h2>${live?'Лайв':'Порядок сцен'}</h2>
-    ${live?btn('loop',mode==='loop'?'Повтор сцены':'По порядку','on'):btn('newScene',ico('plus')+'Сцена','primary','Создать сцену')}
+    ${live?loopButton():btn('newScene',ico('plus')+'Сцена','primary','Создать сцену')}
     </div>
     ${live?`<div class="stage">
       <div class="row"><b>${esc(current.name)}</b><small id="position"></small></div>
@@ -484,8 +495,10 @@ function sceneView(live){
     </div>
     <div class="row recBar">
       ${btn('record',starting?.record?'Подготовка…':recording?'■ <span id="timer">'+timecode(elapsed)+'</span>':take?'● Новый дубль':'● Запись WAV',recording?'danger':'soft',recording?'Остановить запись WAV':'')}
-      ${take?btn('wav','Скачать WAV','on'):''}${btn('liveMix','Дорожки','soft','Включить или выключить дорожки')}
-    </div>${outputButton()+livePads()}`:pair(btn('start',ico('play')+'С начала','soft'),btn('form:open','Развить рифф','on'))}
+      ${take?btn('wav','Скачать WAV','on'):''}${btn('liveMix','Каналы','soft','Включить или выключить дорожки')}
+    </div>${outputButton()+livePads()}`:pair(btn('start',ico('play')+'С начала','soft'),btn('form:open','Развить рифф','on','Развить рифф · '+current.name))}
+    ${live?'<small class="liveHint">'+(recording?(click?'Пишется выход вместе с метрономом.':'Пишется выход без метронома.'):take?'Дубль «'+esc(take.name)+'» · '+timecode(take.seconds)+' · скачай до перезагрузки':'Запись WAV · до 5 минут. Включённый метроном тоже запишется.')+'</small>':
+      '<small class="scopeHint">Развить рифф в сцене «'+esc(current.name)+'». Чтобы сменить сцену, нажми на её название.</small>'}
     <div class="${live?'pads':'order'}">
     ${d.scenes.map((s,j)=>{
       const card=`<span><b>${esc(s.name)}</b><small>${pad(j+1)} · ${barsLabel(s.bars)}${s.id===queued?' · в очереди':i===j&&playing?' · играет':''}</small></span>`;
@@ -495,7 +508,7 @@ function sceneView(live){
     }).join('')}</div></section>`
 }
 function liveMix(){
-  popup('Дорожки',d.tracks.map(t=>btn('toggleLive:'+t.id,ico(audible(t)?'speaker':'mute')+esc(t.name),audible(t)?'on':'soft')).join('')+
+  popup('Включить или выключить',d.tracks.map(t=>btn('toggleLive:'+t.id,ico(audible(t)?'speaker':'mute')+esc(t.name),audible(t)?'on':'soft')).join('')+
     btn('close','Готово','primary'))
 }
 function shortcuts(){
@@ -503,7 +516,7 @@ function shortcuts(){
   return `<section class="surface aside"><div class="row"><h3>${esc(s.name)}</h3>${ib('menuScene:'+s.id,'more','Правка сцены')}</div>
    ${pair(btn('copyScene:'+sid,'Копия сцены'),btn('newScene','Новая сцена'))}
    ${pair(btn('tempo','Темп и свинг'),btn('click','Метроном',click?'on':''))}
-   <p class="hint">${page==='live'?'Второе касание отменяет переход. WAV пишет выход до 5 минут, включая метроном. Скачай дубль до перезагрузки.':'Копия сцены сохраняет партии. В новой сцене те же инструменты, но партии пустые.'}</p></section>`
+   <p class="hint">${page==='live'?'Нажми на пэд сцены для запуска. Повторное нажатие на ожидающую сцену отменяет переход.':'Копия сцены сохраняет партии. В новой сцене те же инструменты, но партии пустые.'}</p></section>`
 }
 function paint(){
   const p=Math.max(0,step);
@@ -523,7 +536,7 @@ function paint(){
 function draw(){
   if(padGesture)finishPad();
   header();dock();
-  $('#work').innerHTML=page==='tracks'?arrange():page==='mix'?mixView():page==='edit'?editor():sceneView(page==='live');
+  $('#work').innerHTML=soloStatus()+(page==='tracks'?arrange():page==='mix'?mixView():page==='edit'?editor():sceneView(page==='live'));
   $('#side').innerHTML=page==='edit'?editorTools():shortcuts();
   if(node||fallback)send({type:'watch',id:page==='edit'&&(panel==='fx'||sliced())?tid:page==='live'?livePlayer?.id:null});
   if($('#lanes'))drawList();else bindReadouts();
@@ -551,7 +564,9 @@ function showProject(){
     (take?btn('wav','Скачать WAV · '+esc(take.name)+' · '+timecode(take.seconds),'on'):'')+
     btn('page:live',(recording?'К записи WAV':'Запись WAV в «Лайве»')+ico('right',16))+
     pair(btn('loadMidi','Импорт MIDI'),btn('saveMidi','Скачать MIDI'))+
-    '<div class="projectLinks"><a href="./index.html">Классический BRKTRK</a>'+
+    '<small>Файлы .brktrk открываются в классическом трекере.</small>'+
+    '<div class="projectLinks"><a href="./index.html">Классический трекер</a>'+
+    '<a href="https://github.com/myldy20/BRKTRK/blob/main/docs/STUDIO_RU.md" target="_blank" rel="noopener">Инструкция</a>'+
     '<a href="https://github.com/myldy20/BRKTRK" target="_blank" rel="noopener">Исходный код</a></div>');
   storageStatus()
 }
@@ -680,7 +695,7 @@ function action(cmd,id,arg,el,e){
     case 'save':download();break;
     case 'record':capture();break;
     case 'retake':modal.close();take=null;capture();break;
-    case 'wav':if(take)download(take.blob,'-Live.wav',take.name);break;
+    case 'wav':if(take){download(take.blob,'-Live.wav',take.name);take.requested=true}break;
     case 'liveMix':liveMix();break;
     case 'toggleLive':{
       const pos=modal.scrollTop;action('mute',id);liveMix();modal.scrollTop=pos;break

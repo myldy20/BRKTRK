@@ -52,11 +52,11 @@ globalThis.StudioDevelop=(()=>{
   }
   function defaults(d,s,focus){
     const candidates=guides(d,s);
-    const lead=candidates.find(t=>t.id===focus)||candidates.find(D.nominalBass)||
+    const lead=candidates.find(t=>t.id===focus)||candidates.find(t=>D.bassIn(s,t))||
       candidates.find(t=>I.role(t,s)==='riff')||candidates[0];
     if(!lead)return null;
     const tracks=active(d,s),kit=tracks.find(t=>t.engine==='kit');
-    const bass=candidates.find(D.nominalBass);
+    const bass=candidates.find(t=>D.bassIn(s,t));
     const members=candidates.concat(kit?[kit]:[]);
     return {source:lead.id,bar:memory(bars(s,lead)),members:members.map(t=>t.id),kit:kit?.id,
       bass:bass?.id,hold:new Set(),slot:0,variant:1};
@@ -72,11 +72,23 @@ globalThis.StudioDevelop=(()=>{
     return p-mod(p-key.root)+scale[mod(at+by,7)]+12*Math.floor((at+by)/7);
   }
   function register(p,min){return min+mod(p-min)}
+  // Move a complete in-key triad by scale degrees, including inversions.
+  // Preserve the shape of fifths, chromatic material and ambiguous stacks.
+  function voicing(h,root,key){
+    const raw=h.group.map(n=>n[1]),parallel=raw.map(p=>p-h.source+root);
+    if(root===h.source||raw.length<3)return parallel;
+    const pc=new Set(raw.map(p=>p%12));
+    const triad=pc.size===3&&[...pc].some(p=>pc.has(mod(p+7))&&(pc.has(mod(p+3))||pc.has(mod(p+4))));
+    if(!triad||![...raw,root].every(p=>key.scale.includes(mod(p-key.root))))return parallel;
+    const index=p=>7*Math.floor((p-key.root)/12)+key.scale.indexOf(mod(p-key.root));
+    const notes=raw.map(p=>degree(root,index(p)-index(h.source),key));
+    return notes.at(-1)<=127?notes:parallel;
+  }
   function writeGuide(s,t,o,key){
     const rows=bars(s,t),hook=rows[o.bar];
     if(!hook?.length)throw Error('Выбери такт с нотами');
     const part=[],bridge=o.slot===1,heavy=o.slot===2;
-    const first=hook.find(h=>h.strong),low=D.nominalBass(t);
+    const first=hook.find(h=>h.strong),low=D.bassIn(s,t);
     const floor=register(key.root,Math.max(0,first.p-6));
     const v=o.variant-1;
     const strong=hook.filter(h=>h.strong);
@@ -101,6 +113,19 @@ globalThis.StudioDevelop=(()=>{
         }
         if(!plan.size)add(0,first,degree(first.p,variant,key));
         if(plan.size===1)add(20,first,degree(first.p,answer?0:variant+2,key));
+        // Beyond the five initial transpositions, vary the response in
+        // the widest gap. Keep the original augmented attacks as anchors.
+        const turn=Math.floor(v/5)%4;
+        if(turn&&(answer||s.bars===1)){
+          const hits=[...plan.values()].sort((a,b)=>a.x-b.x);
+          const gaps=hits.map((h,i)=>({h,end:hits[i+1]?.x??32}))
+            .sort((a,b)=>(b.end-b.h.x)-(a.end-a.h.x));
+          const {h,end}=gaps[0];
+          if(end-h.x>=6){
+            const x=turn===1?end-2:turn===2?h.x+2:h.x+2*Math.floor((end-h.x)/4);
+            add(x,{...h,p:h.source},degree(h.p,[0,-1,2,1][turn],key));
+          }else if(hits.length>2)plan.delete(hits[turn% (hits.length-1)+1].x);
+        }
       }else if(heavy){
         // Preserve the spaces between the original accents. Partition the
         // riff into short unison bursts separated by a deliberate hole.
@@ -141,9 +166,10 @@ globalThis.StudioDevelop=(()=>{
         const ticks=heavy?Math.min(119,44*gap):bridge?gap*55:Math.min(442,54*gap);
         const pitch=heavy&&low?register(h.p,floor):h.p;
         const root=S.clamp(pitch,0,127-(h.group.at(-1)[1]-h.source));
-        for(const n of h.group){
+        const tones=voicing(h,root,key);
+        for(const [j,n] of h.group.entries()){
           const v=heavy?(i===0?125:112):bridge?87:114;
-          part.push(event(x,n[1]-h.source+root,v+(n[3]-h.v)*.5,n[6]||0,ticks));
+          part.push(event(x,tones[j],v+(n[3]-h.v)*.5,n[6]||0,ticks));
         }
       }
     }
@@ -156,6 +182,9 @@ globalThis.StudioDevelop=(()=>{
     const heavy=o.slot===2,bridge=o.slot===1;
     const range=t.engine==='acid'?36:bass?28:rhythm?38:chord?47:57;
     const motion=o.variant%3,base=register(key.root,range);
+    // Generated support uses concert pitch, just like Ideas and Duo.
+    // Quoted notes are already in the destination patch's register.
+    const trans=I.transpose(t,s);
     for(const [bar,cell] of groups.entries()){
       const motif=cell.filter(h=>h.strong);
       if(!motif.length)continue;
@@ -174,12 +203,15 @@ globalThis.StudioDevelop=(()=>{
           put(h.x,p,!rhythm?84:i===0?119:Math.min(119,h.v+5),h.dt);
         }
       }else if(chord){
-        for(const h of motif)if(!events.size||h.x>=16&&events.size===1)put(h.x,register(h.p,range),83,h.dt);
+        for(const h of motif)if(!events.size||h.x>=16&&events.size===1){
+          const p=h.group.length>1?key.roots[bar*32+h.x]:h.p;
+          put(h.x,register(p,range),83,h.dt);
+        }
       }else{
         // Quote the countervoice on the chorus, or play into the gaps
         // of the stretched motif in the bridge.
         if(!bridge)for(const [i,h] of own[bar].filter(h=>h.strong).entries()){
-          if(i%2===0)put(h.x,h.p,100,h.dt);
+          if(i%2===0)put(h.x,h.p-trans,100,h.dt);
         }
         if(!events.size||bridge){
           for(const [i,h] of motif.entries()){
@@ -197,7 +229,7 @@ globalThis.StudioDevelop=(()=>{
         const pitches=bass?[p]:chord&&!heavy?[p,degree(p,2,key),degree(p,4,key)]:
           rhythm?(heavy||span<4?[p,p+7]:[p,p+7,p+12]):
           t.engine==='steel'&&!bridge&&!heavy&&i%3===motion?[p-12,p]:[p];
-        for(const [j,n] of pitches.entries())part.push(event(x,n,h.v-j*4,h.dt+2*j,gate));
+        for(const [j,n] of pitches.entries())part.push(event(x,n+trans,h.v-j*4,h.dt+2*j,gate));
       }
     }
     return part.sort(R.order);
@@ -212,10 +244,10 @@ globalThis.StudioDevelop=(()=>{
     };
     const members=o.members.filter(id=>!o.hold.has(id));
     if(members.includes(o.source)){
-      const context=I.context(d,s,leader,{key:-1,source:leader.id});
+      const context=I.context(d,s,leader,{key:o.tonic??-1,mode:o.mode,source:leader.id});
       replace(o.source,writeGuide(s,leader,o,context));
     }
-    const key=I.context(d,scene,leader,{key:-1,source:leader.id});
+    const key=I.context(d,scene,leader,{key:o.tonic??-1,mode:o.mode,source:leader.id});
     for(const t of d.tracks)if(t!==leader&&members.includes(t.id)&&D.pitched(t))
       replace(t.id,support(scene,t,leader,o,key));
     if(o.kit&&members.includes(o.kit)){

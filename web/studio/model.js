@@ -121,9 +121,20 @@ globalThis.Studio = (() => {
     if(i<0)c.notes.push(n);else c.notes[i]=n;
     c.notes.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
   }
+  function copyName(list,source){
+    const names=new Set(list.map(v=>v.name));
+    for(let i=2;;i++){
+      const suffix=' ·'+i,name=source.slice(0,32-suffix.length)+suffix;
+      if(!names.has(name))return name;
+    }
+  }
   function addScene(d,source){
     const s=source?copy(source):{bars:1,clips:{}};
-    s.id='s'+d.next++;s.name=source?source.name.slice(0,29)+' ·2':'Сцена '+(d.scenes.length+1);
+    s.id='s'+d.next++;if(source)s.name=copyName(d.scenes,source.name);
+    else{
+      let i=d.scenes.length+1;
+      do{s.name='Сцена '+i++}while(d.scenes.some(a=>a.name===s.name));
+    }
     d.scenes.splice(source?d.scenes.indexOf(source)+1:d.scenes.length,0,s);return s;
   }
   function move(list,ids,delta){
@@ -134,11 +145,12 @@ globalThis.Studio = (() => {
     }
   }
   function duplicate(d,ids){
-    const refs=new Map(),added=[];
+    const refs=new Map(),added=[],named=d.tracks.slice();
     for(const t of d.tracks)if(ids.has(t.id))refs.set(t.id,'t'+d.next++);
     d.tracks=d.tracks.flatMap(t=>{
       if(!refs.has(t.id))return [t];
-      const dup={...copy(t),id:refs.get(t.id),name:t.name.slice(0,29)+' ·2',source:refs.get(t.source)||t.source};
+      const dup={...copy(t),id:refs.get(t.id),name:copyName(named,t.name),source:refs.get(t.source)||t.source};
+      named.push(dup);
       for(const s of d.scenes)if(s.clips[t.id])s.clips[dup.id]=copy(s.clips[t.id]);
       added.push(dup.id);return [t,dup];
     });
@@ -166,16 +178,29 @@ globalThis.Studio = (() => {
     for(const [x,...rest] of notes)if(bar*32+x<end)c.notes.push([bar*32+x,...rest]);
     c.notes.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
   }
-  function follow(d,s,id,from,bar){
+  const swingOf=(d,t)=>t?.swing>=0?t.swing:d.swing;
+  // Keep the cell and the receiving track's clock. The file format
+  // allows an attack to anticipate a step by at most half a 32nd.
+  function align(x,offset,sourceSwing,targetSwing){
+    const delta=x&2?1.2*(sourceSwing-targetSwing):0;
+    return clamp(Math.round(offset+delta),x?-30:0,59);
+  }
+  function follow(d,s,id,from,bar,allSlices=false,pitch){
     const src=d.tracks.find(t=>t.id===from),t=d.tracks.find(t=>t.id===id);
-    const c=clip(s,id),used=new Set(c.notes.map(n=>n[0]));
-    const length=cycle(s,from);
+    const c=read(s,id),used=new Set(c.notes.map(n=>n[0]));
+    const length=cycle(s,from),end=Math.min((bar+1)*32,cycle(s,id),s.bars*32);
+    const source=read(s,from),sliced=source.slices&&!allSlices;
+    const kicks=sliced?StudioDuo.drumPulses(d,s,from,StudioDuo.kick)[bar]:null;
     let count=0;
-    for(const [step,p,,v] of read(s,from).notes){
-      if((src.engine==='kit'&&p!==36&&p!==35)||step>=length)continue;
-      for(let x=step;x<Math.min((bar+1)*32,cycle(s,id));x+=length){
-        if(x<bar*32||used.has(x))continue;
-        place(c,note(x,t.base,2,v));used.add(x);count++;
+    for(const [step,p,,v,chance,,dt=0] of source.notes){
+      if(!chance||(src.engine==='kit'&&p!==36&&p!==35)||step>=length)continue;
+      for(let x=step;x<end;x+=length){
+        if(x<bar*32||used.has(x)||sliced&&!kicks.has(x%32))continue;
+        const n=note(x,pitch??(c.slices?60:t.base),2,v);
+        const offset=sliced?kicks.get(x%32).dt:step?dt:Math.max(0,dt);
+        const shift=align(x,offset,swingOf(d,src),swingOf(d,t));
+        if(shift)n.push(shift,120);
+        place(clip(s,id),n);used.add(x);count++;
       }
     }
     return count;
@@ -287,5 +312,5 @@ globalThis.Studio = (() => {
     return Float32Array.from({length:bytes.length/2},(_,i)=>dv.getInt16(i*2,true)/32767);
   }
   return {range,clamp,copy,project,add,patch,saveSound,savedIndex,useSound,blendSound,addScene,clip,read,sound,isolate,cycle,note,place,move,duplicate,remove,prune,
-    changeBars,copyBar,putBar,follow,demo,valid,encode,decode,engines,kit,palette,parameters,spec};
+    changeBars,copyBar,putBar,swingOf,align,follow,demo,valid,encode,decode,engines,kit,palette,parameters,spec};
 })();

@@ -8,10 +8,10 @@ function bandTabs(){
 }
 function formDraft(slot){
   const f=duet.form;
-  return f.cache[slot]??=Develop.compose(d,scene(),{...f,slot,variant:f.versions[slot]});
+  return f.cache[slot]??=Develop.compose(duet.project,duetScene(),{...f,slot,variant:f.versions[slot]});
 }
 function formBuild(){
-  const m=duet,f=m.form,s=scene();
+  const m=duet,f=m.form,s=duetScene();
   m.draft=formDraft(f.slot);
   m.rows=duetLanes(m.draft.scene,m.draft.ids);
   m.original=duetLanes(s,m.draft.ids);
@@ -20,7 +20,7 @@ function formBuild(){
   if(m.on)duetLoad();
 }
 function formView(){
-  const m=duet,{form:f,before,only,on}=m,s=scene(),scroll=modal.scrollTop;
+  const m=duet,{form:f,before,only,on}=m,s=duetScene(),scroll=modal.scrollTop;
   const toggle=(k,label,flag)=>btn('duo:'+k,label,flag?'on':'','','aria-pressed="'+flag+'"');
   const variant=f.versions[f.slot],disabled=f.hold.size===f.members.length;
   const hint=['Возвращаем начало мотива. Новая концовка и более длинные аккорды.',
@@ -32,14 +32,14 @@ function formView(){
     '<option value="'+v+'" '+(v===f[key]?'selected':'')+'>'+esc(title)+'</option>').join('')+'</select></label>';
   const barList=Develop.bars(s,byId(f.source)).flatMap((row,i)=>row.length?[[i,'Такт '+(i+1)]]:[]);
   const hold=f.members.map(id=>btn('form:hold:'+id,(f.hold.has(id)?ico('pin',15):'')+esc(byId(id).name),
-    f.hold.has(id)?'on':'soft','','aria-pressed="'+f.hold.has(id)+'"')).join('');
+    f.hold.has(id)?'on':'soft','Сохранить партию · '+byId(id).name,'aria-pressed="'+f.hold.has(id)+'"')).join('');
   popup('Варианты · '+s.name,
-    bandTabs()+'<div class="duetSlots formSlots">'+slots.join('')+'</div>'+
+    bandTabs()+duetOrigin()+'<div class="duetSlots formSlots">'+slots.join('')+'</div>'+
     '<div class="duetChoices">'+opts('source','Мотив из партии',Develop.guides(d,s).map(t=>[t.id,t.name]))+
-    opts('bar','Начало',barList)+'</div>'+
+    opts('bar','Такт мотива',barList)+'</div>'+
     '<div class="duetPanel"><div id="duetPlot"></div><div id="duetLegend" class="row"></div></div>'+
     '<div class="duetPlayer row">'+btn('duo:listen',ico(on?'stop':'play'),'duetPlay primary',on?'Стоп':'Слушать')+
-    toggle('before','Было',before)+toggle('after','Стало',!before)+toggle('only','Мотив',only)+'</div>'+
+    toggle('before','Было',before)+toggle('after','Стало',!before)+toggle('only','Соло мотива',only)+'</div>'+
     '<div class="row duetVariants">'+btn('form:prev',ico('left'),'ico','Предыдущий вариант',variant===1?'disabled':'')+
     '<b>Вариант '+variant+'</b>'+btn('form:next','Ещё '+ico('right',16),'soft','Следующий вариант')+'</div>'+
     '<small class="duetReport">'+(disabled?'Для изменения освободи хотя бы одну партию.':hint)+'</small>'+
@@ -48,7 +48,7 @@ function formView(){
     '<div class="pair formHold">'+hold+'</div></details>'+
     '<div class="duetApply">'+(before?btn('duo:after','Вернуться к варианту','primary'):
       btn('duo:apply','В копию сцены','primary','Добавить одну сцену',disabled?'disabled':'')+
-      btn('duo:stage','Все три в лайв','soft','Добавить три новые сцены и открыть лайв',disabled?'disabled':''))+'</div>');
+      btn('duo:stage','Все три в лайв','soft','Добавить три новые сцены и открыть лайв',disabled?'disabled':''))+'</div>',m.parent?'duo:ideas':'');
   modal.classList.add('duet');modal.scrollTop=scroll;duetPlot();
 }
 function formAction(k,value){
@@ -69,7 +69,7 @@ function formAction(k,value){
   }
   if(k==='hold'||k==='source'||k==='bar'){
     if(k==='hold'){if(f.hold.has(value))f.hold.delete(value);else f.hold.add(value)}
-    if(k==='source'){f.source=value;f.bar=Develop.memory(Develop.bars(scene(),byId(value)))}
+    if(k==='source'){f.source=value;f.bar=Develop.memory(Develop.bars(duetScene(),byId(value)))}
     if(k==='bar')f.bar=+value;
     f.cache=[];
   }

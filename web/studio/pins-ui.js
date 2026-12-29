@@ -19,7 +19,7 @@ function pinScope(m){
   const original=m.before||!m.draft;
   let notes;
   if(band){
-    const s=original?scene():m.draft.scene;
+    const s=original?duetScene():m.draft.scene;
     const id=m.draft.ids[row==='part'?'bass':'kit'];
     notes=Pins.expand(s,id,index);
   }else notes=(original?current():m.draft.clip).notes.filter(n=>n[0]>=from&&n[0]<to&&n[0]>>5===index);
@@ -27,7 +27,7 @@ function pinScope(m){
 }
 function pinGrid(m){
   const {rows,row,notes,index,min,max,from,to,original}=pinScope(m);
-  const names={part:'Бас',kick:'Бочка',snare:'Малый',other:'Хэт +'};
+  const names={part:'Бас',kick:'Бочка',snare:'Малый',other:'Прочие'};
   const choices=rows.length===1?'':'<div class="pinRows">'+rows.map(k=>
     btn('pin:row:'+k,names[k]+(m.pins[k].size?' · '+m.pins[k].size:''),row===k?'on':'soft','','aria-pressed="'+(row===k)+'"')).join('')+'</div>';
   const cells=range(16).map(i=>{

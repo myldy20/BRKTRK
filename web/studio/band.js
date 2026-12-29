@@ -68,7 +68,7 @@ globalThis.StudioBand=(()=>{
     const staging=D.preview(d,s,o,{});
     const bass=staging.doc.tracks.find(a=>a.id===staging.ids.bass);
     // An existing bass line may itself be the chosen guide.
-    const ctx=I.context(staging.doc,s,bass,{source:o.guide,kit:o.kit,key:o.guide?-1:o.root});
+    const ctx=I.context(staging.doc,s,bass,{source:o.guide,kit:o.kit,key:o.guide?(o.tonic??-1):o.root,mode:o.mode});
     const options={...o,root:ctx.root,scale:ctx.scale,roots:ctx.roots,
       constraints:P.constraints(pins,s.bars,o.keep),reprise:true,reply:o.dialogue>55};
     let best,high=-Infinity,chosen;
@@ -110,7 +110,7 @@ globalThis.StudioBand=(()=>{
   function stage(d,s,drafts){
     if(drafts.length!==presets.length||!drafts.every(v=>v.ids.kit===drafts[0].ids.kit&&
        v.ids.bass===drafts[0].ids.bass))throw Error('У вариантов разные дорожки');
-    const {doc,ids}=drafts[0];
+    const {doc}=drafts[0];
     d.tracks.push(...S.copy(doc.tracks.slice(d.tracks.length)));d.next=doc.next;
     let tail=s;
     const names=new Set(d.scenes.map(v=>v.name));
@@ -123,10 +123,8 @@ globalThis.StudioBand=(()=>{
         tail.name=title.slice(0,32-suffix.length)+suffix;
       }
       names.add(tail.name);
-      for(const id of Object.values(ids)){
-        if(v.scene.clips[id])tail.clips[id]=S.copy(v.scene.clips[id]);
-        else delete tail.clips[id];
-      }
+      // Also keep a previewed guide arriving from Ideas.
+      tail.clips=S.copy(v.scene.clips);
       return tail;
     });
   }
