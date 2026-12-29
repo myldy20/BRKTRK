@@ -14,6 +14,8 @@ Open a pitched part and use **Клавиши** to step through notes or chords. 
 
 Switch to **Пэды** to capture complete strums with individual string timing or practise rebuilding a part in a scene copy. **Сетка** edits individual voices. All three views share the same notes.
 
+Choose **Фраза** to turn one bar into four. Edit the last beat or two, audition the ending with the band and compare it with **Было**. **Создать сцену** places the variation after the original. Drum and sampler parts have the same command in the bar menu.
+
 Open **Идеи** to audition instrument-specific phrases against the current scene. Keep the rhythm, pitches or first two beats and generate a different response. The monophonic 303 uses overlapping gates for slides and velocity for accents. Try Silver, Square Bite and Warehouse with the XY pad. A coupled ladder filter, residual accent charge and pitch glide give previous 303 parts a different sound.
 
 Open **Бас и ударные** in Tracks or the riff editor to compare three local bass and drum arrangements. Keep a player, pin selected attacks or rests, and regenerate just one take. **Все три в лайв** adds all three as editable scenes after the original. Undo removes them together. The same pin grid works in **Идеи** on individual tracks.

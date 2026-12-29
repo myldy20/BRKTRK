@@ -692,6 +692,14 @@
         arranged.scenes.slice(sourceIndex,sourceIndex+4).every(s=>JSON.stringify(s.clips[bankId])===JSON.stringify(src)),
         "Staging bass takes rewrote the break");
       tap("undo");tap("undo");
+      tap("page:tracks");tap("edit:"+bankId);
+      tap("bars");tap("phrase:open");tap("phrase:count:2");tap("phrase:preset:roll");tap("phrase:save");
+      const breakPhrase=await readStudio(),newBreak=breakPhrase.scenes[sourceIndex+1].clips[bankId];
+      assert(studioApp.Studio.valid(breakPhrase)&&Object.keys(breakPhrase.assets).length===Object.keys(pairDoc.assets).length&&
+        JSON.stringify(newBreak.slices)===JSON.stringify(imported.clips[bankId].slices)&&
+        JSON.stringify(breakPhrase.scenes[sourceIndex])===JSON.stringify(imported),
+        "Break ending must keep the sample, pad map and source scene");
+      tap("undo");
       tap("page:tracks");tap("edit:"+bankId);tap("tab:sound");
       assert(ui.querySelector('[data-menu="sliceRole"]').value==="auto","Undo lost automatic detection");
       tap("pad:next");tap("pad:hit:15");
@@ -774,6 +782,46 @@
       assert(cursor()==="36"&&visible('[data-do="riff:tie"]:enabled'),"Redo from Effects lost the next write position");
       tap("riff:notes");
       assert(visible('[data-do="cell:30:61"].hit'),"Grid must return to the selected attack's bar");
+      tap("riff:keys");tap("bars");tap("length");
+      ui.querySelector("#length input").value="1";ui.querySelector("#length").requestSubmit();
+      tap("riff:step:24");tap("riff:key:63");
+      const seed=await readStudio(),lead=seed.tracks.at(-1).id,at=seed.scenes.findIndex(s=>s.clips[lead]);
+      const seedCursor=cursor(),seedScene=seed.scenes[at];
+      const phraseLayout='dialog.phraseModal section, .phraseChoices, .phraseChoices button, .phraseSpan, .phraseSteps, .phraseSteps button';
+      fits('.rTop, .rTop button');
+      tap("copy");tap("paste");
+      assert(visible('dialog[open] [data-do="pasteOver"]'),"Occupied bar needs confirmation");
+      tap("close");tap("phrase:open");fits(phraseLayout);
+      tap("phrase:preset:roll");tap("phrase:step:122");tap("phrase:width:16");tap("phrase:count:2");
+      fits(phraseLayout);
+      assert(visible('.phraseSteps [data-x="58"]:not(.hit)')&&visible('.phraseSteps [data-x="56"].hit'),
+        "Resizing a phrase must keep the manual edit at the same distance from its end");
+      tap("phrase:before");
+      assert(ui.querySelector('[data-do="phrase:save"]').disabled,"Comparison must not commit an invisible edit");
+      tap("phrase:before");tap("phrase:play:bar");
+      for(let i=0;i<80&&!visible("#phraseHead");i++)await wait(40);
+      assert(visible("#phraseHead"),"Last bar audition did not start");
+      ui.querySelector("dialog").requestClose();
+      assert(cursor()===seedCursor&&JSON.stringify(await readStudio())===JSON.stringify(seed),
+        "Cancelling a playing draft must not change the source");
+      tap("phrase:open");tap("phrase:preset:rest");tap("phrase:save");fits('.rTop, .rTop button');
+      const resultDoc=await readStudio(),variation=resultDoc.scenes[at+1];
+      assert(studioApp.Studio.valid(resultDoc)&&resultDoc.scenes.length===seed.scenes.length+1&&
+        JSON.stringify(resultDoc.scenes[at])===JSON.stringify(seedScene)&&variation.bars===4&&
+        variation.clips[lead].notes.length===3*seedScene.clips[lead].notes.length&&cursor()==="120",
+        "Creating a phrase must preserve the source and open the blank ending");
+      tap("undo");
+      assert(cursor()===seedCursor&&JSON.stringify(await readStudio())===JSON.stringify(seed),"Undo must restore the source and keyboard");
+      tap("redo");assert(cursor()==="120","Redo must return to the ending");
+      tap("undo");tap("bars");tap("duplicateBar");
+      const extended=await readStudio(),longer=extended.scenes[at];
+      assert(studioApp.Studio.valid(extended)&&longer.bars===2&&longer.clips[lead].notes.length===2*seedScene.clips[lead].notes.length&&
+        Object.entries(seedScene.clips).every(([id,c])=>id===lead||!c.notes.length||longer.clips[id].length===Math.min(c.length||32,32)),
+        "Appending a bar must preserve accompaniment cycles");
+      tap("undo");tap("riff:open");tap("phrase:open");tap("phrase:save");tap("undo");
+      assert(visible(".riffKey"),"Returning from a variation must keep the pad editor");
+      tap("riff:notes");tap("bars");tap("phrase:open");tap("phrase:save");tap("undo");
+      assert(visible("#gridScroll"),"Returning from a variation must keep the note grid");
       studio.remove();
 
       result.dataset.diagnostics = JSON.stringify({

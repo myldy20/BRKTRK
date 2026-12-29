@@ -113,8 +113,9 @@ function editorTools(){
      ${btn('trackMenu',ico('more')+'Дорожка','soft')+btn('solo:'+tid,'Соло',solo.has(tid)?'on':'')+
        ib('mute:'+tid,audible(t)?'speaker':'mute',audible(t)?'Выключить':'Включить',audible(t)?'':'danger')}</div>
     ${panel==='part'&&sliced()&&current().notes.length?btn('slice:bounce',ico('wave')+' Снять такт в сэмплер','soft'):''}
-    ${panel==='part'?pair(btn('copy','Копировать такт'),btn('paste','Вставить такт','','',clipboard?'':'disabled'))+
-      pair(btn('duplicateBar','Повторить в конце','','Добавить копию такта в конец сцены'),btn('clear','Очистить такт','danger'))+
+    ${panel==='part'?(!hasRiff()||!riff.mode?phraseButton('on','Собрать фразу'):'')+
+      pair(btn('copy','Копировать такт'),btn('paste','Вставить такт','','',clipboard?'':'disabled'))+
+      pair(btn('duplicateBar','Повторить такт в конце','','Повторить этот такт в конце сцены'),btn('clear','Очистить такт','danger'))+
       (writingKeys()?'<p class="hint">Клавиша записывает ноту и ведёт на следующий шаг. Для замены нажми на занятую клетку, затем на клавишу. «Подбор» позволяет играть без записи.</p><p class="hint shortcuts">A–K и чёрные клавиши W E T Y U · Z / X меняют октаву · → пауза · = тянуть</p>':
       hasRiff()&&riff.mode?'<p class="hint">Выбери пэд, затем касайся пустых шагов. Потяни удар вправо для длины. Двойное касание открывает правку.</p>':sliced()?'':'<p class="hint">Коснись пустой клетки для ввода. Нажми на ноту, чтобы изменить длину, силу, вероятность или повторы.</p>'):''}
     ${pair(btn('one:dup','Копия дорожки'),btn('add','+ Дорожка'))}
@@ -262,7 +263,8 @@ function editAction(cmd,id,arg){
     case 'tab':panel=id;draw();break;
     case 'bars':
       popup(s.name,`<div class="bars">${range(barMaxSafe()).map(i=>btn('bar:'+i,i+1,i===bar?'on':'')).join('')}</div>`+
-        btn('duplicateBar','Скопировать в новый такт')+btn('length','Длина сцены'));break;
+        phraseButton('on','Собрать фразу в копии сцены')+
+        btn('duplicateBar','Повторить такт в конце')+btn('length','Длина сцены'));break;
     case 'bar':
       if(hasRiff()&&riff.mode)return riffBar(i);
       modal.close();bar=i;resetEditor();draw();
@@ -296,22 +298,28 @@ function editAction(cmd,id,arg){
     case 'chord':stamp=(stamp+1)%4;draw();break;
     case 'autoLength':setCycle(0);break;
     case 'inheritSwing':modal.close();change(()=>t.swing=-1);break;
-    case 'copy':clipboard={kit:isKit(),sliced:!!sliced(),notes:Studio.copyBar(s,tid,bar)};draw();say('Скопирован такт '+(bar+1));break;
-    case 'paste':
+    case 'copy':clipboard={kit:isKit(),sliced:!!sliced(),notes:Studio.copyBar(s,tid,bar).filter(n=>bar*32+n[0]<length())};draw();say('Скопирован такт '+(bar+1));break;
+    case 'paste':case 'pasteOver':
       if(!clipboard||isKit()!==clipboard.kit){say('У ударных и нот разные сетки');return}
       if(!!sliced()!==clipboard.sliced||sliced()&&clipboard.notes.some(n=>n[1]>=60+sliced().pads.length)){
         say('Для вставки нужна нарезка с такими же номерами пэдов');return;
       }
-      change(()=>{Studio.putBar(s,tid,bar,copy(clipboard.notes));resetEditor()});break;
-    case 'clear':change(()=>{Studio.putBar(s,tid,bar,[]);resetEditor()});break;
-    case 'duplicateBar':
-      if(s.bars===64){say('В сцене уже 64 такта');return}
+      if(clipboard.notes.some(n=>bar*32+n[0]>=length()))return say('Ноты не помещаются. Увеличь цикл партии.');
+      if(cmd==='paste'&&current().notes.some(n=>n[0]>>5===bar&&n[0]<length())){
+        return confirmAction('Заменить такт '+(bar+1)+'?',clipboard.notes.length?'Ноты этого такта заменятся скопированными.':'Скопирован пустой такт. Ноты этого такта будут удалены.','pasteOver','Заменить');
+      }
+      modal.close();change(()=>{Studio.putBar(s,tid,bar,clipboard.notes,length());resetEditor()});break;
+    case 'clear':change(()=>{Studio.putBar(s,tid,bar,[],length());resetEditor()});break;
+    case 'duplicateBar':{
+      let next;
+      try{next=Phrase.append(s,tid,bar)}catch(error){say(error.message);return}
       modal.close();
       change(()=>{
-        const notes=Studio.copyBar(s,tid,bar);
-        bar=s.bars++;Studio.putBar(s,tid,bar,notes);
-        Studio.clip(s,tid).length=0;resetEditor()
-      });say('Добавлен такт выбранной партии');break;
+        bar=s.bars;s.bars=next.bars;s.clips=next.clips;resetEditor();
+      });
+      if(playing&&mode==='bar')play(sid,bar);
+      say('Добавлен такт '+(bar+1));break;
+    }
     case 'ideas':ideas();break;
     case 'follow':{
       const ref=$('[data-menu=reference]').value;modal.close();

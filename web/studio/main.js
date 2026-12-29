@@ -310,6 +310,7 @@ function clock(e){
     return
   }
   if(idea?.on&&e.ticket===ticket)return ideaClock(e.step);
+  if(phrase?.play&&e.ticket===ticket)return phraseClock(e.step);
   if(e.ticket===ticket&&BreakBrowser.playing())return BreakBrowser.clock(e.step);
   if(duet&&duet.on&&e.ticket===ticket)return duetClock(e.step);
   if(!playing||e.ticket!==ticket)return;
@@ -647,6 +648,8 @@ function navigate(value){
   }
 }
 function action(cmd,id,arg,el,e){
+  if(cmd==='phrase')return phraseAction(id,arg);
+  if(cmd==='close'&&phrase)return endPhrase(false);
   if(cmd==='form')return formAction(id,arg);
   if(cmd==='master')return outputAction(id,arg);
   if(cmd==='pin')return pinAction(id,arg);
