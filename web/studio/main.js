@@ -40,12 +40,12 @@ function sub(t){
   return (patch===t?'':'◆ ')+name;
 }
 const pitch=x=>['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'][x%12]+(Math.floor(x/12)-1);
-let d=Studio.demo(),sid=d.scenes[0].id,tid=d.tracks[0].id,bar=0,page='tracks',panel='part';
+let d=StudioSongs.create(),sid=d.scenes[0].id,tid=d.tracks[0].id,bar=0,page='tracks',panel='part';
 let editorFrom='tracks',returnScroll=0;
 let selecting=false,filter='',chosen=new Set(),solo=new Set(),clipboard=null;
 let rehearsal=null;
 let undos=[],redos=[],db,revision=0,serial=0,saved=false,dirty=false,noticeId,loadingFile=false,locked=false;
-let playing=false,starting=null,mode='loop',quant='bar',click=false,queued=null,step=-1;
+let playing=false,starting=null,mode='song',quant='bar',click=false,queued=null,step=-1;
 let ctx,node,fallback,ticket=0,initializing,assetCache=new Map();
 let recording=false,take=null,blocks=[],elapsed=0,takeName='';
 const scene=()=>d.scenes.find(s=>s.id===sid);
@@ -141,11 +141,12 @@ async function boot(){
     const data=await openDb();
     if(data){
       if(!Studio.valid(data)){locked=true;say('Неизвестная версия. Автосохранение отключено.')}
-      else d=data
+      else {d=data;mode='loop'}
     }
     saved=!locked;
   }catch{db=null;say('Память недоступна. Сохраняй проект файлом.')}
   sid=d.scenes[0].id;tid=d.tracks[0]?.id;draw();
+  if(location.hash==='#demos')SongBrowser.show();
   if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 }
 window.addEventListener('beforeunload',e=>{if(dirty||recording||take&&!take.requested){e.preventDefault();e.returnValue=''}});
@@ -155,9 +156,9 @@ function download(blob=new Blob([JSON.stringify(d)],{type:'application/json'}),e
   const link=document.createElement('a');link.href=url;link.download=name.replace(/[^\p{L}\p{N} _-]+/gu,'')+extension;
   document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),45000);
 }
-function replaceProject(next){
-  stop();modal.close();history(snapshot());d=next;riff=null;lesson=null;sid=d.scenes[0].id;tid=d.tracks[0]?.id;
-  page='tracks';mode='loop';bar=0;livePlayer=null;solo.clear();filter='';chosen.clear();selecting=false;clipboard=null;
+function replaceProject(next,initialMode='loop'){
+  stop();modal.close();history({...snapshot(),mode});d=next;riff=null;lesson=null;sid=d.scenes[0].id;tid=d.tracks[0]?.id;
+  page='tracks';mode=initialMode;bar=0;livePlayer=null;solo.clear();filter='';chosen.clear();selecting=false;clipboard=null;
   sync(true);save();draw();window.scrollTo(0,0)
 }
 $('#projectFile').onchange=async e=>{
@@ -313,6 +314,7 @@ function clock(e){
     }else if($('#timer'))$('#timer').textContent=timecode(elapsed);
     return
   }
+  if(e.ticket===ticket&&SongBrowser.clock(e))return;
   if(idea?.on&&e.ticket===ticket)return ideaClock(e.step);
   if(phrase?.play&&e.ticket===ticket)return phraseClock(e.step);
   if(e.ticket===ticket&&BreakBrowser.playing())return BreakBrowser.clock(e.step);
@@ -563,7 +565,7 @@ function showProject(){
   popup(d.name,'<small id="storageStatus" role="status"></small>'+
     btn('save',ico('save')+'Скачать проект · .brks','primary')+
     pair(btn('open','Открыть .brks'),btn('blank','Новый проект'))+
-    pair(btn('rename:project',ico('pen',16)+'Переименовать','soft'),btn('example','Открыть демо','soft'))+
+    pair(btn('rename:project',ico('pen',16)+'Переименовать','soft'),btn('example','Демо-песни','soft'))+
     '<p class="hint">В браузере хранится один проект. Файл .brks включает сэмплы и настройки.</p>'+
     '<h3>Аудио и MIDI</h3>'+
     (take?btn('wav','Скачать WAV · '+esc(take.name)+' · '+timecode(take.seconds),'on'):'')+
@@ -696,7 +698,7 @@ function action(cmd,id,arg,el,e){
   const ids=new Set([tid]);
   switch(cmd){
     case 'project':showProject();break;
-    case 'close':if(!BreakBrowser.close())modal.close();break;
+    case 'close':SongBrowser.halt();if(!BreakBrowser.close())modal.close();break;
     case 'save':download();break;
     case 'record':capture();break;
     case 'retake':modal.close();take=null;capture();break;
@@ -713,9 +715,11 @@ function action(cmd,id,arg,el,e){
       catch(err){modal.close();say(err.message)}
       break;
     case 'open':$('#projectFile').click();break;
-    case 'example':case 'blank':
-      confirmAction(cmd==='blank'?'Создать новый проект?':'Открыть демо?','Текущий проект заменится. Чтобы сохранить его файлом, вернись в меню и нажми «Скачать проект».','replace:'+cmd,cmd==='blank'?'Создать проект':'Открыть демо','project');break;
-    case 'replace':replaceProject(id==='blank'?Studio.project():Studio.demo());break;
+    case 'example':SongBrowser.show();break;
+    case 'demo':SongBrowser.action(id,arg);break;
+    case 'blank':
+      confirmAction('Создать новый проект?','Текущий проект заменится. Чтобы сохранить его файлом, вернись в меню и нажми «Скачать проект».','replace:blank','Создать проект','project');break;
+    case 'replace':replaceProject(Studio.project());break;
     case 'undo':case 'redo':modal.close();undo(cmd==='redo');break;
     case 'page':navigate(id);break;
     case 'play':if(starting||playing)stop();else play(sid,page==='edit'?bar:0);break;

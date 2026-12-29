@@ -8,7 +8,9 @@ BRKTRK has two browser workspaces. [**Studio**](https://myldy20.github.io/BRKTRK
 
 Choose **Брейки** in Tracks or **+ Дорожка → Банк брейков** to audition [16 breaks cut from live drum performances](web/breaks/README.md) in the current scene or at their original tempos. Add one variation or put A and B in consecutive scenes. The sampler stores its slice markers, notes and audio in the project.
 
-Start with the small demo or create a blank project. Add instruments as needed, select and copy groups across scenes, or tap a part to edit notes, synthesis and effects. Studio includes six performance synths, FM-4, Prism, Steel and 303 with 85 factory patches in total, plus two-operator FM, electronic and acoustic drum models and a sample instrument. Track count has no fixed slot limit. The renderer has a 64-voice budget and device resources determine real-world capacity.
+A fresh Studio opens **Сухой контакт** in song mode. [Browse the demos](https://myldy20.github.io/BRKTRK/studio.html#demos) or choose **Демо-песни** in the project menu. Audition three original songs and three new arrangements without changing the browser draft. Open any of them to edit the parts, or choose **Первый грув** for the original one-bar loop. [Track list and score credits](docs/STUDIO_RU.md#demo-songs).
+
+Create a blank project from the project menu. Add instruments as needed, select and copy groups across scenes, or tap a part to edit notes, synthesis and effects. Studio includes six performance synths, FM-4, Prism, Steel and 303 with 85 factory patches in total, plus two-operator FM, electronic and acoustic drum models and a sample instrument. Track count has no fixed slot limit. The renderer has a 64-voice budget and device resources determine real-world capacity.
 
 Open a pitched part and use **Клавиши** to step through notes or chords. **Тянуть** extends a note and **Пауза →** skips a step. Tap an occupied step before retuning a whole strum. **Подбор** auditions keys without writing. On desktop, use A–K for white keys, W E T Y U for black keys, Z/X for octaves, → to skip and = to extend.
 

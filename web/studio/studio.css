@@ -794,3 +794,16 @@ dialog.phraseModal section{grid-template-columns:minmax(0,1fr);gap:11px;padding:
 #formSong summary{padding-block:10px;cursor:pointer;color:var(--mint);font-size:.92rem}
 #formSong[open]{display:grid;gap:8px}
 .duet select[data-form]{max-width:100%;min-width:0}
+
+/* A whole song row is a preview target. Opening the project is separate. */
+.songList{display:grid;gap:5px;min-width:0}
+.songList h3{font-size:.81rem;letter-spacing:.02em;color:var(--dim);margin:10px 0 1px}
+.songList h3:first-child{margin-top:0}
+.songRow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}
+.songRow button{min-height:48px;padding:6px 10px}
+.songPlay{justify-content:flex-start;gap:11px;background:#1b232f;text-align:left}
+.songPlay svg,.songPlay[aria-pressed=true]{color:var(--mint)}
+.songPlay[aria-pressed=true]{background:#1f3b35;border-color:#3b6c60}
+.songPlay b,.songPlay small{display:block}
+.songPlay small{font-size:.76rem;margin-top:2px}
+@media(max-width:365px){.songRow button{font-size:.81rem;padding:6px}.songPlay{gap:6px}}
